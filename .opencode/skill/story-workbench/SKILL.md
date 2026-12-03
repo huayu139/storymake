@@ -16,6 +16,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 5. **创意阶段自由、状态阶段结构化**：立意/对白可自由发挥；人物卡/场景卡/状态表必须严格符合模板。
 6. **进度问题先跑脚本**：用户问“做到哪了/当前状态/进度/看板”时，先运行 `status.py`，不凭对话记忆回答。
 7. **项目总览随进度刷新**：每完成一个阶段或一集评审（含 force_pass），必须运行 `overview.py <slug> --write`，保证 `PROJECT.md` 不过期。
+8. **代码与故事内容彻底解耦（铁律）**：平台工具链与引擎代码（`scripts/`、`web/` 等）严禁硬编码任何具体故事的剧情文字、角色名、台词、动作或特定场景 ID；所有故事数据必须 100% 动态读取自项目文件。
 
 ## 工作流
 
@@ -25,6 +26,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 若用户问“现在做到哪了 / 当前状态 / 进度 / 看板”：
   → 直接运行 scripts/status.py <slug>，按 references/stage-status.md 的格式用中文回答
 若用户给出新立意 → 按【阶段 S1】开始
+若用户只有赛道/方向、还没有立意 → 先走【阶段 S0 选题】，选中的结论再进 S1
 否则读取 projects/<slug>/：
   - bible/premise.md 存在？structure/hooks.yaml 存在？episodes/e01/script.md 存在？
   - 按 data-model.md 的状态表判断当前所处阶段，从断点继续
@@ -34,12 +36,14 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 
 | 阶段 | 指令文件 | 人的决策点 | 产物 |
 |------|----------|-----------|------|
+| S0 选题 | references/stage-ideation.md | 从 3–5 个候选里选 1 个 | ideation/idea-*.yaml（可丢弃；调研 research-*.yaml 可选） |
 | S1 立意 | references/stage-premise.md | 从 10 个 logline 选 1，从 3 个引擎选 1 | bible/premise.md |
 | S2 人物 | references/stage-character.md | 确认/修改 3 份人物卡 | bible/characters/*.yaml |
 | S3 关系 | references/stage-relation.md | 确认关系边、翻脸点 | bible/relations.yaml |
 | S4 结构 | references/stage-structure.md | 确认五乐章、钉死集、10 集钩子表 | structure/*.yaml |
 | S5 场景卡 | references/stage-card.md | 确认/改写本集场景卡 | episodes/eNN/cards.yaml |
 | S6 剧本 | references/stage-script.md | 确认场景正文 | episodes/eNN/script.md |
+| S6.5 分镜 | references/stage-shots.md | 确认镜头表与上游交付字段 | episodes/eNN/beats.yaml |
 | S7 评审 | references/stage-review.md | 决定修复还是通过 | episodes/eNN/review.yaml |
 
 ## 状态看板（随时可调用）
@@ -47,7 +51,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 用户问进度/状态/看板时，**先跑只读脚本，再回答**：
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/status.py <slug>
 ```
 
@@ -57,6 +61,30 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 
 脚本只读 `project.yaml / bible / structure / episodes / decisions.jsonl`，不修改事实源；`STATUS.md` 只是快照。
 输出解读、判定规则与回答方式见 `references/stage-status.md`。
+
+## 记忆检索 / 快照 / 质量趋势（派生层，可随时删除）
+
+三个脚本只读事实源，或只写派生文件；不参与阶段闸门，也不改变交付契约。
+
+```bash
+# 记忆检索：SQLite FTS5 中文子串 + <3 字 LIKE 回退；索引在 <slug>/.index/（可删）
+python3 .opencode/skill/story-workbench/scripts/memory.py <slug> --rebuild
+python3 .opencode/skill/story-workbench/scripts/memory.py <slug> -q "某关键词" [--kind character] [--episode 1]
+
+# 快照回滚：<slug>/.snapshots/ 下 tar.gz + manifest；回滚前自动留 pre-restore
+python3 .opencode/skill/story-workbench/scripts/snapshot.py <slug> --label 改稿前
+python3 .opencode/skill/story-workbench/scripts/snapshot.py <slug> --list
+python3 .opencode/skill/story-workbench/scripts/snapshot.py <slug> --restore <id> --yes
+
+# 质量趋势：逐集总分/8 维均分/blocker/时长偏差/决策统计 + 退化告警（advisory）
+python3 .opencode/skill/story-workbench/scripts/analytics.py <slug> [--window 3] [--write]
+```
+
+- 检索结果只给 `ref` 与片段，引用原文时仍要读事实源文件；索引过期就 `--rebuild`。
+- 快照只覆盖 `project.yaml / decisions.jsonl / bible / structure / episodes / ideation`，
+  回滚是覆盖式操作，必须用户明确同意后才加 `--yes`。
+- `--write` 只生成 `ANALYTICS.md`；`.index/`、`.snapshots/`、`ANALYTICS.md` 都是派生缓存，
+  删除后自动重建，不进入 Git（`projects/*` 已忽略）。
 
 ## 项目总览（不开 agent 也能看）
 
@@ -72,7 +100,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 刷新命令：
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/overview.py <slug> --write
 ```
 
@@ -81,7 +109,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 ## Web 只读查看器（用户要看界面时）
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/webview.py --host 0.0.0.0 --port 8765
 ```
 
@@ -93,7 +121,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 ## 连续性巡检（每集/每批次必跑）
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/continuity.py <slug>
 ```
 
@@ -129,27 +157,62 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 - 要求候选之间两两不同（职业、关系、时空、基调至少差一项）。
 - 用户要求重生成时，必须换人格或加新约束，不能原样再跑。
 
-## 校验
+## 校验与 QC 工业硬关卡
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
-  .opencode/skill/story-workbench/scripts/validate.py <slug>
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/validate.py <slug> [--stage <阶段>] [--episode N]
 ```
 
-输出 `BLOCKER`（必须修复）、`WARN`（需用户知情）、`OK` 三级。详见 continuity-rules.md。
+输出 `BLOCKER`（必须修复）、`WARN`（需用户知情）、`OK` 三级。详见 `references/continuity-rules.md`。
+上游交付 28 条要求另设严格闸门：`--stage upstream --episode N`（旧集 `--stage all` 只聚合 WARN），
+见 `docs/upstream-story-requirements.md` 与 `docs/qc-upstream-mapping.md`。
+涵盖全套短视频开发最高实践 QC 硬关卡：
+- **C10 / C11**：场景锚点 8 标签、视觉三件套、人物形象四件套与本集首次出场行；
+- **C12 / C13 / C14**：节拍纯净动作行（禁串联词）、时长数学守恒（Σ节拍=卡片秒数=全集目标）、分镜表 `beats.yaml` 同步；
+- **C15 / C16**：远景全景占比 $\le 25\%$、长台词禁远景、短镜头禁环绕；
+- **C17**：单节拍时长严禁超过 5 分钟 (300s)；单镜头 $> 5$s 严禁静止固定机位，必须配置纵深推进、手持呼吸运镜或核心微表情；
+- **C18**：前 3 秒生理学奇观契约，全片第 1 镜头时长必须 $\le 4$s 且景别严禁为远景；
+- **C19**：全要素短视频剧本表演时长评估硬闸门（台词 4.2字/秒 + 标点微停顿 0.3s + 动作镜头行 3.5s/行），偏离全片目标时长严禁超过 $\pm 15\%$；
+- **C20**：短视频高频切分单句台词封顶（单句台词纯汉字 $\le 25$ 字，禁长篇演讲）；
+- **C22**：台词纯净与动作镜头彻底解耦铁律（说话中严禁夹带动作描写，动作必须结合镜头机位独立成行，语言必须保持完整纯粹，精准适配短视频分镜剪辑与配音）；
+- **C23**：场景戏剧化（戏剧问题/冲突合同/权力翻转/空间调度/冲突载体/晚进早出/删戏测试/镜头修辞）；
+- **C24**：分镜冲突轴与转折镜头（conflict_axis / turning_shot_id / conflict_move / 镜头功能/权力持有人/站位/镜头理由/覆盖度）；
+- **C25**：剧本承接（`【调度】` 行 / 场景冲突痕迹 / 翻转与尾帧落点）；
+- **C26**：冲突地理与多角度覆盖（own_side/other_side/divider/depth/color_split；≥3 视角且至少 1 个同框）；
+- **四极网状对抗与两难代价**：人物体系涵盖四角博弈，转折点蕴含道德两难不可逆代价。
 
-## 场景提示词导出（给图形生成用）
+## 场景提示词导出（给图形/视频生成用）
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/prompt.py <slug> --episode N [--scene K] [--mode image|video] [--write]
 ```
 
-- 把 `bible/scenes.yaml` 锚点 + 场景卡结构字段 + 人物形象四件套拼成可直接粘贴的
-  生图/生视频提示词（含 9:16 竖屏、保持项、负向词）；`--mode video` 追加动作节拍与声音三件套。
+- `--mode image`（默认）：场景主提示词 + 每个 `coverage_angles` 一条「场景定格空镜」提示词；
+  同框视角会标注「同框冲突帧」，用于定场、封面、预告与转场。
+- `--mode video`：场景主提示词 + 读取 `beats.yaml` 的逐镜提示词
+  （站位/动作/台词/声音/镜头理由），直接对应剪辑与 AI 视频生成。
+- 把 `bible/scenes.yaml` 锚点 + 场景卡 + 冲突地理/调度/镜头意图 + 人物形象四件套拼成
+  可直接粘贴的提示词（含 9:16 竖屏、保持项、负向词）。
 - `--write` 落 `episodes/eNN/prompts.md`。
 - 红线：`must_not_happen` / `must_not_know` / `hidden` 结构性排除，永不进入提示词。
-- 设计与调研依据见 `docs/scene-prompt-design.md`。
+- 设计与调研依据见 `docs/scene-dramaturgy-camera.md`、`docs/scene-prompt-design.md`。
+
+## 英文生成派生层（给 AI 短视频导入用）
+
+下游 `../shortvideo/.opencode/skills/00-story-import` 用 `--glossary` 消费英文身份/声音/场景/发布物料。
+
+```bash
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/generation_glossary.py <slug> --episode N --write
+```
+
+- 源：`projects/<slug>/generation/eNN.glossary.yaml`（可人工确认的英文投影，不是事实源）。
+- 合并：`episodes/eNN/publish.yaml` 的发布物料扁平化到 glossary 顶层。
+- 产物：`projects/<slug>/exports/eNN/glossary.json`，带 `generated_from`（路径 + sha256）。
+- `--check`：校验产物是否过期，过期退出码 2。
+- 逐字段契约与已知下游限制见 `docs/ai-shortvideo-field-contract.md`。
 
 ## 回归
 

@@ -1,0 +1,102 @@
+# 节拍与镜头表模板（episodes/eNN/beats.yaml）
+# 依据：docs/script-delivery-spec-v2.md + docs/scene-dramaturgy-camera.md
+# 核心原则：节拍是戏剧单位，镜头是连续动作单位；不要用标点暗示切镜，更不要让下游猜镜头。
+# 本文件是 S6 剧本交付时必伴随生成的机器可读视听结构资产，也是下游 AI 短视频的逐镜输入。
+# 所有示例均为抽象占位符：char-a / char-b、地点、物件，禁止写入具体故事实体。
+
+episode: 1
+target_seconds: 90
+scenes:
+  - scene_id: e01-sc01              # 对应 cards.yaml 的 scene_id
+    estimated_seconds: 40           # 场景总时长 = Σ beats.duration_sec
+    scene_ref: anchor-id            # 引用 bible/scenes.yaml 锚点库
+    screen_direction: 角色/车辆运动轴线说明（如：从右向左穿过通道）
+    eyeline: 视线方向说明（如：char-a 平视 char-b）
+    start_state: { prop-id: 初始状态 }
+    end_state: { prop-id: 结束状态 }
+
+    # —— S5.5 场景冲突轴（C24）——
+    conflict_axis: 谁 vs 谁，争夺什么（必须出现两个在场角色或明确对立面）
+    turning_shot_id: e01-sc01-b3-s2  # 权力翻转落在哪个镜头（必须在该场 shots 中）
+
+    # —— S5.6 场景衔接投影（C27；第一场不写，第二场起必填）——
+    scene_link:
+      from: e01-sc01              # 上一场 scene_id
+      transition: 硬切             # 与卡片一致
+      match: hard_cut             # 与卡片一致
+      bridge: 同时接住上一场尾帧与本场首帧的承接物
+      reorient: same_side         # 与卡片一致
+
+    beats:
+      - beat_id: e01-sc01-b1        # 格式: 场景id-b节拍编号
+        marker: 打破平衡            # 与剧本【节拍 1 · 打破平衡】名称一致
+        beat_type: hook             # 枚举: hook / setup / conflict / turn / payoff
+        conflict_move: pressure      # 枚举: pressure / counter / turn / reveal / aftermath
+        duration_sec: 4             # 整数秒，等于该节拍内所有镜头时长之和
+        action: 单个连续戏剧动作描述（现在时，无时间连词）
+        shots:
+          - shot_id: e01-sc01-b1-s1 # 格式: 节拍id-s镜头编号
+            duration_sec: 4         # 整数秒，4–10 秒区间
+            shot_size: 全景         # 枚举: 大远景/远景/全景/中景/中近景/近景/特写/大特写
+            camera_motion: 摇      # 枚举: 固定/推/拉/摇/移/跟/环绕/手持
+            angle: 平视             # 枚举: 平视/俯拍/仰拍/过肩/主观
+            focus_char: char-a      # 主焦点角色 ID
+            action: 镜头内看得见的连续单一动作簇
+            transition: 硬切        # 枚举: 硬切/叠化/黑场/跳切
+
+            # —— S5.5 镜头修辞（C24）——
+            dramatic_function: establish  # establish/hook/pressure/counter/reveal/turn/reaction/aftermath/cliffhanger
+            power_holder: char-a          # 本镜头谁占上风；群像/环境用 ensemble/environment
+            blocking: 镜头内站位、距离、遮挡、身体朝向（可拍）
+            camera_reason: 为什么用这个景别/角度/运镜（必须提到实际使用的角度或运镜）
+
+            sound:
+              sfx: 关键音效（如：案板受力声）
+              ambience: 环境音（如：人群嘈杂声）
+            dialogue: []            # 无台词写空数组 []
+
+      - beat_id: e01-sc01-b2
+        marker: 冲突升级
+        beat_type: conflict
+        conflict_move: pressure
+        duration_sec: 20
+        action: char-b 向分界物逼近，冲突开始施压。
+        shots:
+          - shot_id: e01-sc01-b2-s1
+            duration_sec: 6
+            shot_size: 中景
+            camera_motion: 移
+            angle: 平视
+            focus_char: char-b
+            action: char-b 从外侧向内挤半步，char-a 在分界物内侧不动。
+            transition: 硬切
+            dramatic_function: pressure
+            power_holder: char-b
+            blocking: char-b 从通道外侧向内挤半步，char-a 在柜台内侧守位
+            camera_reason: 平移中景把两人框在同一空间轴上，交代谁在逼近、谁在守位
+            dialogue:
+              - speaker: char-b
+                text: 一句施压台词。
+                delivery: 压低声音，试探
+                pause_sec: 0.5
+
+      - beat_id: e01-sc01-b3
+        marker: 选择与代价
+        beat_type: payoff
+        conflict_move: turn
+        duration_sec: 16
+        action: char-a 用冲突载体完成反制，权力翻转。
+        shots:
+          - shot_id: e01-sc01-b3-s1
+            duration_sec: 6
+            shot_size: 近景
+            camera_motion: 推
+            angle: 仰拍
+            focus_char: char-a
+            action: char-a 把冲突载体推到分界物中央，动作停住。
+            transition: 硬切
+            dramatic_function: turn
+            power_holder: char-a
+            blocking: char-a 在分界物内侧，char-b 在外侧，冲突载体横在两人之间
+            camera_reason: 仰拍加推近，把 char-a 从被压的位置抬成守住分界物的人
+            dialogue: []

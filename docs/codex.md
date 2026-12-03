@@ -39,7 +39,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧…
 ```bash
 cd /workspace/storymake
 ls -la .agents/skills/story-workbench/SKILL.md
-/workspace/tools/miniconda3/bin/python -c "import yaml; print(yaml.__version__)"
+/home/jaskon139/tools/miniconda3/bin/python3 -c "import yaml; print(yaml.__version__)"
 codex --version
 ```
 
@@ -113,7 +113,7 @@ $story-workbench 启动 Web 看板，绑定 0.0.0.0:8765
 Codex CLI 非交互模式也可以：
 
 ```bash
-codex exec '$story-workbench 读取 projects/urban-counterattack，汇报当前进度和下一步'
+codex exec '$story-workbench 读取 projects/cha-wu-ci-ren，汇报当前进度和下一步'
 ```
 
 ---
@@ -137,13 +137,13 @@ codex exec '$story-workbench 读取 projects/urban-counterattack，汇报当前�
 技能里的命令会调用：
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
-  .opencode/skill/story-workbench/scripts/status.py urban-counterattack
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/status.py cha-wu-ci-ren
 ```
 
 Codex 默认可能对以下操作要求确认：
 
-- 读取 `/workspace/tools` 下的 Python；
+- 读取 `/home/jaskon139/tools` 下的 Python；
 - 执行项目内脚本；
 - 启动监听 8765 的 Web 服务。
 
@@ -153,7 +153,7 @@ Codex 默认可能对以下操作要求确认：
 - 首次运行时允许“执行项目内命令”；
 - Web 看板只在需要时启动，避免常驻占用端口。
 
-如果 Codex 在容器里运行且 `/workspace/tools` 不存在，给它一个可用的 Python 3 + PyYAML 即可，然后把命令里的解释器路径换成实际路径。
+如果 Codex 在容器里运行且 `/home/jaskon139/tools` 不存在，给它一个可用的 Python 3 + PyYAML 即可，然后把命令里的解释器路径换成实际路径。
 
 ---
 
@@ -164,7 +164,7 @@ Codex Cloud 从 Git 仓库拉代码，所以需要：
 1. 仓库同时包含 `.agents/skills/story-workbench`（软链）与 `.opencode/skill/story-workbench`（真实技能目录）。
 2. Git 保留软链。若目标平台不支持软链，改为**复制**整个技能目录到 `.agents/skills/story-workbench`。
 3. 云端环境安装 Python 3 与 PyYAML（例如 `pip install pyyaml`），并把命令中的解释器改为 `python3`。
-4. 云端没有 `/workspace/tools`，不要照搬本机的绝对路径。
+4. 云端没有 `/home/jaskon139/tools`，不要照搬本机的绝对路径。
 
 注意：复制到 `.agents/skills/story-workbench` 后，脚本的 `ROOT` 计算仍然正确，因为目录深度与 `.opencode/skill/story-workbench` 相同（都是项目根下 4 层）。**但不要安装到 `$HOME/.agents/skills`**，那会让脚本把家目录误当项目根。
 
@@ -175,9 +175,9 @@ Codex Cloud 从 Git 仓库拉代码，所以需要：
 ```text
 1. cd /workspace/storymake && codex
 2. /skills 看到 story-workbench
-3. $story-workbench 读取 projects/urban-counterattack/PROJECT.md 并汇报进度
+3. $story-workbench 读取 projects/cha-wu-ci-ren/PROJECT.md 并汇报进度
 4. 确认它先跑 status.py，而不是凭记忆回答
-5. 让它跑一次 validate.py urban-counterattack，确认能执行本地脚本
+5. 让它跑一次 validate.py cha-wu-ci-ren，确认能执行本地脚本
 6. 让它打开 http://127.0.0.1:8765，确认 Web 看板可用
 ```
 
@@ -191,7 +191,7 @@ Codex Cloud 从 Git 仓库拉代码，所以需要：
 |---|---|
 | `/skills` 看不到 | 确认在 `/workspace/storymake` 启动；确认软链目标存在；重启 Codex |
 | 技能被错误触发 | 用 `$story-workbench` 显式调用；或在代码任务中避免“故事/剧本/分集”等词 |
-| 脚本报 `ModuleNotFoundError: yaml` | 换用 `/workspace/tools/miniconda3/bin/python`，或安装 PyYAML |
+| 脚本报 `ModuleNotFoundError: yaml` | 换用 `/home/jaskon139/tools/miniconda3/bin/python3`，或安装 PyYAML |
 | `ROOT` 指错目录 | 不要把技能装到 `$HOME/.agents/skills`；保持仓库级安装 |
 | Web 端口被占用 | 换 `--port 8766` |
 | Codex 反复要权限 | 信任项目，或把常用命令加入允许列表 |

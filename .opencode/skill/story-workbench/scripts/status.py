@@ -95,6 +95,53 @@ def performance_text(text: str) -> str:
     return _CAST_LINE_RE.sub(r"\1\n", t)
 
 
+# —— 与 validate.py 同步：台词判定 / 节拍切块 / 分层时长估算 ——
+_DIALOGUE_RE = re.compile(r"^[^\s：:（(【]{1,12}[：:]")
+
+
+def is_dialogue_line(s: str) -> bool:
+    if not s or s.startswith(("特写", "镜头", "字幕", "屏显", "画外", "字卡", "空镜", "闪回")):
+        return False
+    return bool(_DIALOGUE_RE.match(s)) and not s.startswith("（")
+
+
+def beat_blocks(text: str) -> list:
+    """按【节拍 / 【末 5 秒切块，返回 [(标题, 正文行)]。"""
+    blocks = []
+    cur = None
+    for ln in (text or "").splitlines():
+        s = ln.strip()
+        if s.startswith("【节拍") or s.startswith("【末"):
+            if cur is not None:
+                blocks.append(cur)
+            cur = (s, [])
+        elif cur is not None and s:
+            cur[1].append(s)
+    if cur is not None:
+        blocks.append(cur)
+    return [(t, ls) for t, ls in blocks]
+
+
+def estimate_seconds(text: str) -> float:
+    """与 validate.py 一致：业界短剧全要素表演时长测算模型。"""
+    dlg_chars = pauses = parentheticals = act_lines = 0
+    for _title, lines in beat_blocks(performance_text(text)):
+        for s in lines:
+            s_str = s.strip()
+            if s_str.startswith("## ") or not s_str:
+                continue
+            if is_dialogue_line(s_str):
+                body = re.sub(r"^[^：:]{1,12}[：:]", "", s_str).strip()
+                pars = re.findall(r"（[^）]*）|\([^)]*\)", body)
+                parentheticals += len(pars)
+                body_clean = re.sub(r"（[^）]*）|\([^)]*\)", "", body).strip()
+                dlg_chars += cjk_len(body_clean)
+                pauses += len(re.findall(r"[！？!?……——]", body))
+            else:
+                act_lines += 1
+    return (dlg_chars / 4.2) + (pauses * 0.3) + (parentheticals * 1.0) + (act_lines * 3.5)
+
+
 def as_int(value, default=0) -> int:
     try:
         return int(value)
@@ -128,6 +175,13 @@ def bar(done: int, total: int, width: int = 12) -> str:
 
 def extract_logline(premise: str) -> str:
     m = re.search(r"##\s*Logline\s*\n+(.+?)(?:\n\s*\n|\n##|\Z)", premise, re.S)
+    if not m:
+        return ""
+    return re.sub(r"\s+", " ", m.group(1)).strip()
+
+
+def extract_engine(premise: str) -> str:
+    m = re.search(r"##\s*设定引擎\s*\n+(.+?)(?:\n\s*\n|\n##|\Z)", premise, re.S)
     if not m:
         return ""
     return re.sub(r"\s+", " ", m.group(1)).strip()
@@ -207,7 +261,7 @@ def episode_info(proj: Path, ep: int, target_seconds: int, errors: list[str]) ->
         "card_seconds": card_seconds,
         "script": bool(script),
         "script_chars": cjk_len(performance_text(script)),
-        "script_seconds": cjk_len(performance_text(script)) / 4.5 if script else 0.0,
+        "script_seconds": estimate_seconds(script) if script else 0.0,
         "state": state,
         "review": review if isinstance(review, dict) else None,
         "review_total": total,
@@ -218,7 +272,8 @@ def episode_info(proj: Path, ep: int, target_seconds: int, errors: list[str]) ->
         "warnings": warnings,
         "blockers": blockers,
         "duration_over": bool(script) and target_seconds > 0
-                         and (cjk_len(performance_text(script)) / 4.5) > target_seconds * 1.2,
+                         and (estimate_seconds(script) > target_seconds * 1.15
+                              or estimate_seconds(script) < target_seconds * 0.85),
     }
 
 
@@ -350,13 +405,13 @@ def health_checks(data: dict) -> list[str]:
             issues.append(f"e{e['ep']:02d} 的评审是自评（reviewer={e['reviewer']}），建议额度恢复后补独立复评。")
         if e["duration_over"]:
             issues.append(
-                f"e{e['ep']:02d} 剧本约 {e['script_seconds']:.1f}s，超过目标 "
-                f"{data['target']}s 的 +20% 上限。")
+                f"e{e['ep']:02d} 剧本全要素表演估算约 {e['script_seconds']:.1f}s，"
+                f"偏离目标 {data['target']}s 超出 ±15% 黄金区间。")
         if e["card_seconds"] and e["script_seconds"] and \
-                abs(e["script_seconds"] - e["card_seconds"]) / max(e["card_seconds"], 1) > 0.2:
+                abs(e["script_seconds"] - e["card_seconds"]) / max(e["card_seconds"], 1) > 0.15:
             issues.append(
-                f"e{e['ep']:02d} 卡片预估 {e['card_seconds']}s，成稿 {e['script_seconds']:.1f}s，"
-                f"偏差超过 20%。")
+                f"e{e['ep']:02d} 卡片预估 {e['card_seconds']}s，成稿全要素表演估算 {e['script_seconds']:.1f}s，"
+                f"偏差超过 15%。")
         if e["status"] == "通过" and not e["state"]:
             issues.append(f"e{e['ep']:02d} 已通过但缺 state.yaml。")
         if e["status"] in ("卡片", "待评", "待修") and e["notes"]:
@@ -422,7 +477,7 @@ def render(data: dict, full: bool) -> str:
         ["当前集", current_text],
         ["下一步", next_action],
         ["决策日志", f"{data['decisions']} 条"],
-        ["故事引擎", "菜市场微型江湖：18 摊位 × 收购七连招 × 房东身份层层剥" if data["world"] else "—"],
+        ["故事引擎", extract_engine(data["premise"]) or ("已设定" if data["world"] else "—")],
     ]
     lines.append(md_table(["项", "值"], rows))
     lines.append("")

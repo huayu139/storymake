@@ -61,6 +61,15 @@ python3 .opencode/skill/story-workbench/scripts/continuity.py my-story
 # 生成项目总览
 python3 .opencode/skill/story-workbench/scripts/overview.py my-story --write
 
+# 记忆检索（派生索引，可删）
+python3 .opencode/skill/story-workbench/scripts/memory.py my-story -q "关键词"
+
+# 快照 / 回滚（派生备份，可删）
+python3 .opencode/skill/story-workbench/scripts/snapshot.py my-story --list
+
+# 质量趋势（只读；--write 生成 ANALYTICS.md）
+python3 .opencode/skill/story-workbench/scripts/analytics.py my-story
+
 # 启动只读 Web 看板
 python3 .opencode/skill/story-workbench/scripts/webview.py --host 127.0.0.1 --port 8765
 ```
@@ -96,6 +105,10 @@ projects/<slug>/
 ├── bible/
 ├── structure/
 ├── episodes/eNN/{cards,script,state,review}
+├── ideation/             # S0 选题池 + 可选调研（可丢弃）
+├── .index/               # 记忆检索索引（派生缓存，可删）
+├── .snapshots/           # 快照备份（派生缓存，可删）
+├── ANALYTICS.md          # 质量趋势快照（可删）
 ├── PROJECT.md            # 快照
 ├── STATUS.md             # 快照
 └── CONTINUITY.md         # 快照

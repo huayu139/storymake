@@ -1,0 +1,27 @@
+# S0 选题卡模板（可丢弃层）
+# 说明：本文件只服务"选题筛选"，不是事实源；选中后只把结论写进 bible/premise.md，
+# ideation/ 整个目录可以随时删除。字段全部为通用占位符，禁止写入具体故事内容到代码。
+version: 1
+ideas:
+  - id: idea-01
+    title: ""                     # 工作标题
+    one_liner: ""                 # 一句话钩子，≤30 字
+    genre: ""                     # 题材/赛道
+    audience: ""                  # 目标人群
+    twist: ""                     # 单集唯一转折（一个欲望+一个障碍+一次反转）
+    evidence:                     # 证据阶梯：观众必须"看见"什么才信
+      - claim: ""                 # 一条可见/可验证的证据
+        source: ""                # 来源（剧本设定/调研结论/真实案例）
+        url: ""                   # 可选：可核对链接
+      - ""                        # 也允许纯字符串简写，至少 2 条有效证据
+    knowledge:                    # 信息差：谁先知道
+      audience: []                # 观众已知的信息
+      characters: {}              # 角色 id -> 该角色已知的信息
+    stakes: ""                    # 输不起的东西
+    estimated_shots: 0            # 预估镜头数（8 秒网格）
+    risk: ""                      # 合规/审核/成本风险
+    scores:                       # 1–5 分，由 Agent 初评、人复核
+      hook: 0
+      originality: 0
+      producibility: 0
+    selected: false               # 全项目只允许一个 true

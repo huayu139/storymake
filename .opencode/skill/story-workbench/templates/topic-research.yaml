@@ -1,0 +1,24 @@
+# S0 调研报告模板（可丢弃层）
+# 用途：给选题候选补一份"可追溯的市场/受众调研"，供人拍板。
+# 位置：projects/<slug>/ideation/research-<方向>.yaml，一个方向一份。
+# 说明：所有字段均为通用占位符，禁止在模板或代码中写入具体故事内容。
+# 校验：python validate.py <slug> --stage ideation
+#   - 有 idea-*.yaml 但无 research-*.yaml → IDE-RESEARCH（WARN，不阻断）
+#   - 本文件缺 direction / findings（≥2 条）/ verdict → IDE-RESEARCH-FIELDS（BLOCKER）
+#   - 每个 finding 必须同时有 claim 与 source
+version: 1
+direction: ""                     # 调研方向（赛道/人群/平台三选一聚焦）
+idea_ids: []                      # 关联的候选 id，可留空
+questions:                        # 这次调研想回答的问题
+  - ""
+findings:                         # 至少 2 条；claim=结论，source=来源
+  - claim: ""                     # 一条可复述的结论
+    source: ""                    # 来源名称（平台/报告/访谈/榜单）
+    url: ""                       # 可选：可核对的链接
+    date: ""                      # 可选：来源日期 YYYY-MM
+    confidence: medium            # high / medium / low
+audience_signal: ""               # 目标人群的真实需求信号（评论/搜索/榜单）
+competition: ""                   # 同类内容供给与差异点
+risks:                            # 合规/成本/版权风险
+  - ""
+verdict: ""                       # go / hold / no-go + 一句理由

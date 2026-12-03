@@ -22,7 +22,11 @@ venv/
 STATUS.md
 PROJECT.md
 CONTINUITY.md
+ANALYTICS.md
 exports/
+
+# 故事项目整体不入库（含 .index/ 检索索引、.snapshots/ 快照、ideation/ 选题池）
+# 索引与快照都是派生缓存，删除后可用 memory.py / snapshot.py 重建
 
 # 编辑器与系统
 .DS_Store
@@ -37,3 +41,7 @@ exports/
 
 # 本地凭证目录（私钥/公钥，随整目录迁移，绝不入 Git）
 .keys/
+
+# 本地计划文件（仅本地工作用，不进入仓库）
+plan.md
+**/plan.md

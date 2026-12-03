@@ -1,0 +1,36 @@
+{
+  "shot_size_cu": ["特写", "大特写", "close-up", "extreme close-up", "CU", "ECU"],
+  "shot_size_dialogue_allowed": ["特写", "大特写", "close-up", "extreme close-up", "CU", "ECU"],
+  "ots_angles": ["过肩", "over-the-shoulder", "OTS"],
+  "full_body_words": [
+    "蹲", "站着", "坐在", "走到", "走向", "跑向", "迈步", "转身",
+    "全身", "半身", "门口", "门外", "柜前", "柜台外", "之间",
+    "身后", "远处", "穿过", "横穿", "迎面"
+  ],
+  "state_change_verbs": [
+    "弹开", "滑出", "抽出", "别上", "涂黑", "展开", "合上", "压下",
+    "推回", "亮", "灭", "响", "撕", "塞", "捏", "按", "递", "接",
+    "落", "掉", "翻", "盖", "锁", "抽", "滑", "弹"
+  ],
+  "purpose_enum": ["action", "reveal", "reaction", "explain"],
+  "explain_purpose": "explain",
+  "sentence_end_chars": "。！？!?",
+  "english_sentence_re": "[A-Za-z]{2,}(?:\\s+[A-Za-z]{2,}){2,}",
+  "dialogue_duration_min": 6,
+  "dialogue_duration_max": 8,
+  "dialogue_chars_max": 24,
+  "dialogue_sentences_max": 2,
+  "face_ratio_min": 0.4,
+  "face_ratio_max": 0.6,
+  "subtitle_max_chars": 24,
+  "knowledge_max_stall_beats": 1,
+  "knowledge_suspense_purposes": ["reveal"],
+  "audio_exts": [".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"],
+  "delivery_required_files": [
+    "script.json",
+    "prompt-intent.json",
+    "storyboard.json",
+    "keyframes.json",
+    "model_policy.json"
+  ]
+}

@@ -1,34 +1,108 @@
-# 场景卡模板（episodes/eNN/cards.yaml 数组元素）—— 生成剧本的"合同"
+# 场景卡模板（episodes/eNN/cards.yaml 数组元素）—— 生成剧本的「合同」
+# 完整规范见 docs/scene-dramaturgy-camera.md 与 references/stage-scene-design.md
+# 所有示例均为抽象占位符：char-a / char-b、地点、物件，禁止写入具体故事实体。
 scene_id: e01-sc01
-pov: char-id                 # 视角人物
+pov: char-a                 # 视角人物
 location: 具体地点
 time: 日/夜/清晨…
-cast: [char-a, char-b]       # 2~3 人，id 必须已存在
+cast: [char-a, char-b]      # 2~3 人，id 必须已存在
 
 # —— 镜头与色调（QC 必填，C10 v2：先定镜头再写画面）——
-scene_ref: anchor-id            # bible/scenes.yaml 锚点 id；location 能匹配锚点就必须引用
-shot_size: 中近景                # 远景/全景/中景/中近景/近景/特写（枚举）
-camera: 固定                    # 固定/推/拉/摇/移/跟/环绕/手持（本场主运镜只写一种）
-lighting: 白炽灯顶光偏硬，晨光柔  # ≥6 字：光源方向 + 软硬（柔/硬/直射/漫射/散射/透）
-palette: 水泥灰、暖黄、塑料红     # ≥4 字，必须包含锚点 palette_core 全部色名
+scene_ref: anchor-id        # bible/scenes.yaml 锚点 id；location 能匹配锚点就必须引用
+shot_size: 中近景            # 远景/全景/中景/中近景/近景/特写（枚举）
+camera: 固定                # 固定/推/拉/摇/移/跟/环绕/手持（本场主运镜只写一种）
+lighting: 主光源方向 + 软硬  # ≥6 字：光源方向 + 软硬（柔/硬/直射/漫射/散射/透）
+palette: 色一、色二、色三     # ≥4 字，必须包含锚点 palette_core 全部色名
 
 # —— 场景详细描述（QC 必填，剧本的【场景】行从这里来）——
-scene_description: |         # ≥20 字，写时间/地点/物件/风格：空间、陈设、光线、声音、气味、人流
-  凌晨五点半市场刚亮灯，水泥地上是隔夜鱼鳞和鞭炮纸屑，水氧机在脚边嗡嗡响，
-  白炽灯管有一根在闪；对面超市的充气拱门把晨光染成一片塑料红。
+scene_description: |        # ≥50 字：前景 → 中景 → 背景，必须同时写到冲突两侧
+  前景写我方阵地的可拍细节与冲突痕迹，中景写分界物与人群走向，
+  背景写对立面在同一空间里的落点；最后用色彩/光线把两侧切开。
+
 props:                       # 本场关键物件，至少 1 件；id 与 state.yaml 的 props 对齐
-  - { id: prop-id, name: 物件名, state: 当前状态, holder: char-id }
+  - { id: prop-id, name: 物件名, state: 当前状态, holder: char-a }
 visual_beats:                # ≥2 条必须被镜头看到的细节，且服务本场 turn
-  - 鞭炮纸屑飘进水箱，水面荡开一圈红
-  - 老周捞纸屑的手停半秒，水珠从指缝滴回水箱
+  - 具体可见细节一（动作 + 物件 + 变化）
+  - 具体可见细节二（动作 + 物件 + 变化）
 
 objective: 谁要什么（一句话，具体）
 obstacle: 谁/什么挡着他
 
+# —— S5.5 场景戏剧化（C23 硬闸门；下游 AI 短视频的导演层）——
+scene_question: 本场戏剧问题（可回答是/否/谁/为什么，不能是陈述句）
+
+conflict:                    # 冲突合同：目标/阻力/代价/施压/反制/升级
+  want: 本场谁要什么（具体动作，不写“想赢”）
+  against: 谁/什么在阻挡（具体到人或规则）
+  stakes: 输赢代价（失去什么/得到什么）
+  tactic: 施压方用什么手段
+  counter_tactic: 反制方用什么手段
+  escalation: 冲突如何升级（一个具体动作/信息）
+
+power_before: 场首谁占上风（含角色名/权力来源）
+power_after: 场末谁占上风（必须与场首不同）
+
+staging:                     # 场面调度：冲突如何在空间里发生
+  axis: 冲突的空间轴（以柜台/门槛/桌面/通道等为界）
+  start_positions: 起始站位（谁在内/外、高/低、远/近，至少两个角色）
+  movement: 走位如何升级冲突（谁向谁靠近/后退/绕到哪）
+  distance_curve: 距离变化（如：两步 → 一步 → 半步）
+  power_geometry: 权力几何（谁压谁、谁堵住出口、谁被框在角落）
+
+conflict_carrier: 冲突的可见载体（道具/空间/身体部位；必须能被镜头拍到）
+
+# —— C26 冲突地理：同一空间里「我方 vs 对立面」的宏观格局 ——
+conflict_geography:
+  own_side: 我方阵地（人物/摊位/灯光/声音，必须能被镜头识别）
+  other_side: 对立面阵地（人/店/车/队伍/规则，必须同时出现在同一空间）
+  divider: 分界物（门洞/门槛/通道/柜台/马路/玻璃门/秤盘）
+  depth: 前景我方 → 中景分界与人群 → 背景对立面（必须同时有前景与背景）
+  color_split: 两侧色彩对撞（如：暖色 vs 冷色，在分界处对撞）
+
+# —— C26 多角度覆盖：同一场景至少 3 个机位，至少 1 个同框 ——
+coverage_angles:
+  - id: e01-sc01-ca1
+    viewpoint: 机位位置 + 朝向（从内向外/从外向内反打/过肩/俯拍）
+    shot_size: 全景
+    foreground: 前景落点（我方或对立面）
+    background: 背景落点（另一侧必须可见）
+    shows_both: true          # 是否同框呈现冲突两侧
+    task: 这个机位让观众看到什么冲突关系（只写可拍画面）
+  - id: e01-sc01-ca2
+    viewpoint: 反向机位（从对立面看向我方）
+    shot_size: 全景
+    foreground: 对立面的人/物
+    background: 我方阵地与人物
+    shows_both: true
+    task: 反打让观众看见谁堵住了谁
+  - id: e01-sc01-ca3
+    viewpoint: 分界物上方俯拍/近景
+    shot_size: 中景或特写
+    foreground: 分界物与冲突载体
+    background: 两侧人流/色块
+    shows_both: true
+    task: 把冲突发生的位置钉在画面中央
+
+entry_image: 进场第一画面（晚进：跳过寒暄）
+exit_image: 离场最后画面（早出：落在结果/悬念）
+turning_image: 权力翻转的可见瞬间（必须与 turn 对应）
+scene_function: 删掉这场会失去什么（不可逆变化；delete test）
+
+camera_plan:                 # 镜头修辞：角度如何表达权力变化
+  strategy: 本场镜头总策略（一句话）
+  progression: [全景, 中景, 近景, 特写]   # 景别推进链，至少 3 档
+  power_shot:
+    beat: 3                  # 落在第几个节拍（1 起）
+    shot_size: 特写
+    angle: 仰拍              # 不得为平视
+    subject: char-a          # 权力镜头的主体
+    why: 为什么这个景别/角度能表达权力变化
+  angle_logic: 本场角度如何随权力易手而变化
+
 value_before: 被动/被控制     # 必须 != value_after
 value_after: 主动/掌握筹码
 
-must_happen:                 # 2~3 件具体的事，不写"推进剧情"空话
+must_happen:                 # 2~3 件具体的事，不写“推进剧情”空话
   - 具体事件一
   - 具体事件二
 must_not_happen:             # 硬边界
@@ -40,6 +114,20 @@ information_delta:            # 信息差四栏
   char-b: 他知道…
   audience: 观众比角色多知道…
   hidden: 谁都不知道的（导演/评审可见，演员不可见）
+
+# —— S5.6 场景衔接（C27/C28；第一场不写，第二场起必填）——
+scene_link:
+  from: 上一场 scene_id
+  relation: escalation       # escalation/contrast/consequence/reversal/reveal/parallel/aftermath
+  relation_note: 上一场什么局面 → 本场落在哪一侧 → 为什么是这种关系（≥12 字）
+  space: inside              # same/adjacent/inside/opposite/elsewhere
+  time: continuous           # continuous/immediate/later/parallel/flashback
+  transition: 硬切            # 硬切/叠化/黑场/跳切/划像
+  match: hard_cut            # hard_cut/match_cut/action_match/eyeline_match/graphic_match/sound_bridge/contrast_cut/cross_cut/smash_cut
+  reorient: same_side        # same_side/opposite_side/new_axis
+  bridge: 同时接住上一场尾帧与本场首帧的承接物（道具/声音/动作/颜色/位置，≥4 字）
+  power_shift: 上一场谁在上风 → 本场谁夺走/失去（可见位置变化）
+  audience_gain: 观众两场并置后多知道的具体事实（必须含「观众」）
 
 turn: 本场转折一句话（因为X所以Y但是Z 的 Z）
 cliffhanger_type: ""          # 仅该集最后一场必填，与 hooks.yaml 一致

@@ -2,7 +2,7 @@
 
 > 面向：需要使用本工作台产物的外部系统（导出器、发布系统、审核后台、可视化面板等）。
 > 定位：一份说清“有哪些文件、每个文件是什么、字段怎么读、如何稳定集成”的交接文档。
-> 最后更新：2026-11-10
+> 最后更新：2026-11-26
 > 相关文档：`docs/architecture.md`（分层与铁律）、`.opencode/skill/story-workbench/references/data-model.md`（字段样例）、`.opencode/skill/story-workbench/SKILL.md`（创作工作流）。
 
 ---
@@ -31,7 +31,9 @@
 | 汇总工具 | `scripts/status.py` | — | 只读 | 推荐复用 |
 | 对账工具 | `scripts/continuity.py` | — | 只读 | 跨集场景推荐 |
 | 提示词导出 | `scripts/prompt.py` | — | 只读 | 生图/生视频提示词拼装（锚点+卡片+人物四件套） |
-| Web API | `scripts/webview.py` | — | 只读 | 适合前端/远程消费 |
+| 英文派生层导出 | `scripts/generation_glossary.py` | — | 只读事实源 / 写 `exports/` | `generation/eNN.glossary.yaml` → `exports/eNN/glossary.json`（供 00-story-import `--glossary`） |
+| 交付导出器 | `scripts/export.py` | — | 只读 | 产出拍摄工作稿 (.md)、分镜表 (.csv/.json)、道具清单 (.md) |
+| Web API | `scripts/webview.py` | — | 只读+受限写 | 适合前端/远程消费（支持受限批注/卡片修改） |
 | 回归测试 | `evals/run_evals.py` | — | 只读 | 开发期使用 |
 
 ---
@@ -54,13 +56,17 @@ projects/<slug>/
 │   └── threads.yaml              # 伏笔账本
 ├── episodes/eNN/                 # e01、e02……零填充两位
 │   ├── cards.yaml                # 场景卡数组
-│   ├── script.md                 # 剧本正文
+│   ├── script.md                 # 剧本正文（节拍标题带「约 X 秒」）
+│   ├── beats.yaml                # 机器可读节拍/镜头表（时长与切点事实源）
+│   ├── publish.yaml              # 发布物料（标题/封面/正文/话题/置顶评论/CTA）
 │   ├── state.yaml                # 集末状态与角色知识
 │   └── review.yaml               # 评审
+├── generation/eNN.glossary.yaml  # 英文生成派生层源（角色/道具/场景/风格/音效映射）
+├── exports/eNN/glossary.json     # 派生层产物（供 00-story-import --glossary）
 ├── STATUS.md                     # 快照（非事实源）
 ├── PROJECT.md                    # 快照（非事实源）
 ├── CONTINUITY.md                 # 快照（非事实源）
-└── exports/                      # 预留导出目录（当前可为空）
+└── exports/                      # 导出目录（派生层与外部交付产物）
 ```
 
 ### 文件必读性
@@ -74,8 +80,12 @@ projects/<slug>/
 | `structure/hooks.yaml` | S4 完成后 | 还没结构 |
 | `episodes/eNN/cards.yaml` | 该集 S5 完成 | 该集未开始 |
 | `episodes/eNN/script.md` | 该集 S6 完成 | 该集没剧本 |
+| `episodes/eNN/beats.yaml` | 该集 S6 完成 | 该集没镜头表（S6 未完整） |
+| `episodes/eNN/publish.yaml` | 该集 S7 后（可选） | 无发布物料，下游回落通用值并报告 |
 | `episodes/eNN/state.yaml` | 该集 S6 完成 | 账本缺失，属异常 |
 | `episodes/eNN/review.yaml` | 该集 S7 完成 | 该集未评审 |
+| `generation/eNN.glossary.yaml` | 需要英文生成层时（可选） | 下游按中文推演，英文身份/声音不稳定 |
+| `exports/eNN/glossary.json` | 由 `generation_glossary.py --write` 生成 | 未导出，下游无 glossary 可用 |
 
 ---
 
@@ -166,12 +176,61 @@ pinned_episodes:
 ### 3.8 剧本 `episodes/eNN/script.md`
 
 - 纯 Markdown，UTF-8。
-- 结构：一级标题（集名）→ `## 场景 N：地点 · 时间` → `【节拍 …】` → 台词/动作。
-- 台词格式为 `角色名：台词`；动作用全角括号或普通段落。
-- **时长口径**：`cjk_len / 4.5`，其中 `cjk_len = 汉字数 + 英文单词数`。
-- 验收区间：`target × 0.8 ≤ 时长 ≤ target × 1.2`；当前 target=90，即 **72–108 秒**。
+- 结构：一级标题（集名）→ `## 场景 N：地点 · 时间` → `【节拍 N · 名称】约 X 秒` → 台词/动作。
+- 台词格式为 `角色名：台词`（一行一条，说话人可解析，禁多说话人合写）；动作用独立动作行或全角括号绑定台词。
+- **时长口径（v1，标注为事实源）**：每节拍标题必须带 `约 X 秒`；每场 Σ 节拍 = 卡片
+  `estimated_seconds`，全集 Σ = `seconds_per_episode` ±2%（当前 target=90，即 **88.2–91.8 秒**）。
+- 参照估算（仅校验标注合理性，偏离 >25% 报 W6）：`台词字数 / 4.5 + 动作行数 × 3.5`；
+  `cjk_len = 汉字数 + 英文单词数`；`【场景】/【人物】/在场行` 说明块不计入表演时长。
 
-### 3.9 集末状态 `episodes/eNN/state.yaml`
+### 3.9 镜头表 `episodes/eNN/beats.yaml`
+
+机器可读的节拍/镜头数据，下游按它直接建 beat/shot，**不再从散文猜镜头、猜时长**。
+
+```yaml
+episode: 1
+target_seconds: 90
+scenes:
+  - scene_id: e01-sc01
+    estimated_seconds: 40            # = Σ beats.duration_sec = 卡片 estimated_seconds
+    scene_ref: market-gate
+    screen_direction: 宣传车从右向左驶过门口
+    eyeline: 老周盯着段志远递卡的手
+    start_state: { fish-tank: 水面漂着鞭炮纸屑 }
+    end_state:   { scale: 秤盘上压着优鲜会员卡 }
+    beats:
+      - beat_id: e01-sc01-b2         # 全局唯一
+        marker: 冲突升级              # 与 script.md 节拍名一致
+        beat_type: conflict           # hook/setup/conflict/turn/payoff
+        duration_sec: 20              # = 标题「约 20 秒」
+        action: 黄会长攥着紫砂壶挤过来，转着壶盖。
+        shots:
+          - shot_id: e01-sc01-b2-s1
+            duration_sec: 6           # 每镜 4–10 秒；Σ = 节拍时长
+            shot_size: 全景            # 远景/全景/中景/中近景/近景/特写
+            camera_motion: 摇          # 固定/推/拉/摇/移/跟/环绕/手持
+            action: 黄会长攥着紫砂壶挤过来，转着壶盖。
+            dialogue:
+              - { speaker: 黄会长, text: 锣鼓敲到案板上了，这势头…… }
+            sound:
+              sfx: [紫砂壶盖转动的咯吱声, 鞋底挤过湿地面]
+              ambience: 市场叫卖、门外宣传车喇叭
+            prop_ids: [scale]         # 可选：镜头级连续性
+            costume_ids: [zhou-liping]
+```
+
+- 台词逐条与 `script.md` 对应节拍一致；节拍数/时长/名称不一致即 QC 违规（C13-beats-sync）。
+- 镜头 4–10 秒、求和 = 节拍 `duration_sec`；同一连续动作 >10 秒标
+  `segment: {index, total, continuation: true}` 续拍分段（C14-shot-duration）。
+- `screen_direction` / `eyeline` 必须写真实轴线与视线关系，禁止模板句（否则 180° 校验失效）。
+- `start_state` / `end_state` 的 key 必须是 `bible/props.yaml` 已登记 id，值是**可观察状态**。
+- `sound.sfx` 必填（≥1 条），`sound.ambience` 优先继承 `bible/scenes.yaml.ambience`，本场有差异才覆盖。
+- `scene_link` 应投影 `cards.yaml` 的完整键集（from/transition/match/bridge/reorient/pov_type/
+  shared_anchors/relation/relation_note/space/time/power_shift/audience_gain/pov_delta/
+  transition_token/audio_bridge），避免导入侧“beats 优先”覆盖丢失扩展字段。
+- 可选字段缺失时下游按场景卡 `shot_size`/`camera` 与节拍 `action` 降级处理。
+
+### 3.10 集末状态 `episodes/eNN/state.yaml`
 
 ```yaml
 characters:
@@ -195,7 +254,7 @@ open_threads: [t-01, t-02]
 - `props.holder` 是人物 id；空字符串表示无持有者/公共位置。
 - `open_threads` 是该集结束时仍未回收的伏笔 id。
 
-### 3.10 评审 `episodes/eNN/review.yaml`
+### 3.11 评审 `episodes/eNN/review.yaml`
 
 核心字段：`round`、`episode`、`reviewer`、`summary`、`scores`、`total`、`threshold`、`verdict`、`issues`。
 
@@ -207,7 +266,53 @@ open_threads: [t-01, t-02]
 - 可能出现扩展审计字段：`round1_total`、`round1_verdict`、`blocker_count`、`final_fix_audit`、`contract_check`、`state_check`、`thread_check`、`duration_check`、`paid_pin_check` 等；外部系统可忽略未知字段。
 - 通过判定建议：`verdict == approved` 且 `total >= threshold` 且无未解决 blocker。`force_pass` 也是 approved，但理由在 `decisions.jsonl`。
 
-### 3.11 决策日志 `decisions.jsonl`
+### 3.12 发布物料 `episodes/eNN/publish.yaml`
+
+```yaml
+episode: 1
+title: "第 1 集标题"
+cover_text: "封面大字（≤12 字，冲突/悬念）"
+post_copy: "发布正文（2–3 句，含钩子与价值承诺）"
+hashtags: ["#话题1", "#话题2", "#话题3"]
+comment_pin: "置顶评论（一句问句，引导互动）"
+cta: "关注引导（一句，带下一集钩子）"
+next_episode_hint: "下一集悬念（一句）"
+```
+
+- 全部字段可选；缺失时下游回落通用值，但**必须显式报告**，不得静默硬编码。
+- `hashtags` 建议 ≥3 个且与本集内容相关；禁止跨集复用同一组。
+- `cover_text` 与 `hook` 分离：封面是点击理由，hook 是前 3 秒画面。
+
+### 3.13 英文生成派生层 `generation/eNN.glossary.yaml` → `exports/eNN/glossary.json`
+
+> 定位：**可人工确认、可重建的英文投影**，不是事实源。用于 00-story-import 的
+> `--glossary`，解决角色英文视觉身份、音色画像、场景英文锚点、镜头音效翻译与发布物料。
+
+```yaml
+schema_version: "1.0"
+characters:
+  <character-id>:
+    immutable_descriptor: "年龄+体型+面部+固定服装+标志动作（英文，一段）"
+    fixed_short_descriptor: "the weathered fishmonger"
+    costume_id: "<id>-costume"
+    consistency_anchors: ["…", "…"]
+    voice_name / voice_style / voice_description: "英文音色画像（voice_id 由下游 03 绑定）"
+props:
+  <prop-id>: { name, name_en, aliases, material, look, keywords }
+scenes:
+  sNN: { scene_ref, location_en, lighting{source,quality,direction,color_temperature_k,contrast}, palette, set_dressing, atmosphere_en }
+style: { medium, palette, grain, style_instruction, material_negative_prompt }
+sfx: { "<中文音效>": "<english sfx>" }
+ambience: { "<中文环境音>": "<english ambience>" }
+```
+
+- 导出：`generation_glossary.py <slug> --episode N --write`；`--check` 校验产物是否过期。
+- 产物带 `generated_from`（源文件相对路径 + sha256），源变才提示重建。
+- `publish.yaml` 的发布物料由导出器**扁平化到 glossary 顶层**（`cover_text` / `post_copy` /
+  `hashtags` / `comment_pin` / `cta` / `hook_type` / `question_left_open`），因为下游按顶层键读取。
+- 逐字段契约与已知下游限制见 `docs/ai-shortvideo-field-contract.md`。
+
+### 3.14 决策日志 `decisions.jsonl`
 
 每行一个 JSON，追加式，不要重排：
 
@@ -218,7 +323,7 @@ open_threads: [t-01, t-02]
 - `action`：`select` / `revise` / `regenerate` / `reject` / `approve` / `force_pass` / `sync` / `complete` / `add`。
 - 外部系统读取时按行解析，允许空行；解析失败不要中断整批，记录原始行即可。
 
-### 3.12 快照文件
+### 3.15 快照文件
 
 | 文件 | 生成命令 | 用途 |
 |---|---|---|
@@ -296,7 +401,7 @@ from pathlib import Path
 sys.path.insert(0, ".opencode/skill/story-workbench/scripts")
 import status as st
 
-proj = Path("projects/urban-counterattack")
+proj = Path("projects/cha-wu-ci-ren")
 data = st.build_dataset(proj)
 
 print(data["n_eps"])                 # 总集数
@@ -312,7 +417,7 @@ print(st.health_checks(data))        # 数据健康
 ### 方式 C：HTTP API（适合前端或跨进程/跨主机）
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/webview.py --host 0.0.0.0 --port 8765
 ```
 
@@ -389,8 +494,9 @@ print(st.health_checks(data))        # 数据健康
 | `project.yaml` 可解析 | `slug`、`episodes`、`seconds_per_episode` 存在 |
 | 集目录命名 | `e01`…`e70`，两位数 |
 | `cards.yaml` | 数组；每场 `value_before != value_after` |
-| `script.md` | 存在时有 `角色名：台词` 结构 |
-| 时长 | `cjk_len / 4.5` 落在 72–108 秒 |
+| `script.md` | 存在时有 `角色名：台词` 结构、节拍标题带 `约 X 秒` |
+| `beats.yaml` | 与 script.md 节拍/时长/台词一致；镜头 4–10 秒且求和 = 节拍 |
+| 时长 | 节拍标注总和落在 `seconds_per_episode` ±2%（90s → 88.2–91.8 秒） |
 | `state.yaml` | `characters`、`props`、`open_threads` 存在 |
 | `review.yaml` | 8 维 `scores` 齐全；`total` 与分数和一致 |
 | 通过判定 | `verdict == approved` 且 `total >= threshold` |
@@ -399,11 +505,11 @@ print(st.health_checks(data))        # 数据健康
 如需强校验，直接运行：
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
-  .opencode/skill/story-workbench/scripts/validate.py urban-counterattack
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/validate.py cha-wu-ci-ren
 
-/workspace/tools/miniconda3/bin/python \
-  .opencode/skill/story-workbench/scripts/continuity.py urban-counterattack
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/continuity.py cha-wu-ci-ren
 ```
 
 ---
@@ -414,9 +520,11 @@ print(st.health_checks(data))        # 数据健康
 - 部分伏笔的 `status=planted` 与 `planted_at` 不一致；以集号推算为准。
 - 评审文件存在扩展审计字段，不同集字段不完全一致；只依赖核心字段。
 - `knows` / `believes` / `suspects` 是自然语言，不能当结构化事实库。
-- `exports/` 目前是预留目录，尚无固定导出格式。
-- Web 查看器是只读 MVP，没有鉴权；对外暴露时请放在内网或反向代理后。
+- `exports/` 由 `scripts/export.py` 生成三种固定交付物：拍摄稿 (`eNN-shooting.md`)、分镜表 (`eNN-storyboard.csv` / `.json`，固定 13 列带 UTF-8 BOM)、道具清单 (`eNN-props.md`)。
+- Web 查看器默认只读，支持受限写接口（批注/卡片字段编辑），写操作受事务与自动校验保护。
 - 当前没有独立 JSON Schema 文件；本文件 + `data-model.md` 即契约。
+- 上游交付要求与 QC 见 `docs/upstream-story-requirements.md` 与 `docs/qc-upstream-mapping.md`；
+  `validate.py --stage upstream --episode N` 为严格闸门，`--stage all` 对旧集只聚合 WARN。
 
 ---
 
@@ -425,3 +533,6 @@ print(st.health_checks(data))        # 数据健康
 | 日期 | 变更 |
 |---|---|
 | 2026-11-10 | 初版：交付件分类、文件清单、核心 schema、三种集成方式、API 契约、兼容约定与自检清单 |
+| 2026-11-13 | 上游《剧本交付要求 v1》落地：新增 §3.9 `beats.yaml` 镜头表契约；时长口径改为「节拍标注为事实源（全集 ±2% 硬闸门）」，字数估算降为合理性参照；script.md 台词/节拍格式收紧（说话人可解析、节拍带时长） |
+| 2026-11-26 | 面向 AI 短视频（../shortvideo/00-story-import）补齐生成层：新增 §3.12 `publish.yaml`、§3.13 `generation/eNN.glossary.yaml → exports/eNN/glossary.json`；§3.9 补 `sound.sfx/ambience` 与真实轴线要求；新增 `generation_glossary.py` 导出器；逐字段契约见 `docs/ai-shortvideo-field-contract.md` |
+| 2026-12-02 | 新增上游交付 28 条要求与 QC：`docs/upstream-story-requirements.md`、`docs/qc-upstream-mapping.md`、`scripts/upstream_qc.py`、`config/upstream-qc.json`；`validate.py` 新增 `--stage upstream` 严格闸门，`--stage all` 旧集聚合 WARN |

@@ -79,6 +79,39 @@ def performance_text(text: str) -> str:
     return _CAST_LINE_RE.sub(r"\1\n", t)
 
 
+# —— 与 validate.py 同步：台词判定 / 节拍切块 / 分层时长估算 ——
+_DIALOGUE_RE = re.compile(r"^[^\s：:（(【]{1,12}[：:]")
+
+
+def is_dialogue_line(s: str) -> bool:
+    if not s or s.startswith(("特写", "镜头", "字幕", "屏显", "画外", "字卡", "空镜", "闪回")):
+        return False
+    return bool(_DIALOGUE_RE.match(s)) and not s.startswith("（")
+
+
+def beat_blocks(text: str) -> list:
+    """按【节拍 / 【末 5 秒切块，返回 [(标题, 正文行)]。"""
+    blocks = []
+    cur = None
+    for ln in (text or "").splitlines():
+        s = ln.strip()
+        if s.startswith("【节拍") or s.startswith("【末"):
+            rest = s.split("】", 1)[1].strip() if "】" in s else ""
+            cur = [s, []]
+            blocks.append(cur)
+            if rest:
+                cur[1].append(rest)
+        elif cur is not None and s:
+            cur[1].append(s)
+    return [(t, ls) for t, ls in blocks]
+
+
+def estimate_seconds(text: str) -> float:
+    """统一复用 validate.py 的全要素表演时长模型，避免两套估算漂移。"""
+    from validate import estimate_seconds as _validate_estimate
+    return _validate_estimate(text)
+
+
 def as_int(value, default=0) -> int:
     try:
         return int(value)
@@ -87,7 +120,7 @@ def as_int(value, default=0) -> int:
 
 
 def loc_tokens(location: str) -> list[str]:
-    """把“鱼摊（B7）”“市场通道 → 对面（离开）”拆成可匹配片段。"""
+    """把“地点A（编号）”“地点B → 地点C（离开）”等路径拆成可匹配片段。"""
     if not location:
         return []
     text = re.sub(r"[（(][^）)]*[）)]", "", str(location))
@@ -224,7 +257,7 @@ def check_episodes(data: dict) -> None:
 
         # K7 时长
         if script:
-            est = cjk_len(performance_text(script)) / 4.5
+            est = estimate_seconds(script)
             if est > data["target"] * 1.2 or est < data["target"] * 0.5:
                 warn("K7", f"e{ep:02d} 剧本约 {est:.1f}s，超出 {data['target']}s ±20% 区间",
                      rel(d / "script.md"))
@@ -288,7 +321,7 @@ def render(data: dict) -> str:
         r = e["review"] or {}
         review = (f"{r.get('total', '—')}/{r.get('threshold', '—')} {r.get('verdict', '—')}"
                   if r else "—")
-        dur = f"{cjk_len(performance_text(e['script'])) / 4.5:.1f}" if e["script"] else "—"
+        dur = f"{estimate_seconds(e['script']):.1f}" if e["script"] else "—"
         opens = ", ".join(map(str, st.get("open_threads") or [])) or "—"
         lines.append(f"| e{e['ep']:02d} | {dur} | {review} | {locs or '—'} | "
                      f"{len(st.get('props') or {})} | {opens} |")

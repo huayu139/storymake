@@ -122,9 +122,9 @@ projects/<slug>/
 | W5.1 | Web 只读查看器（MVP） | 浏览器可看总览/分集/单集详情；只读，不改事实源 | ✅ 完成（2026-11-10，`webview.py` + `web/`；7 个 API 端点与 7 个视图，绑定 0.0.0.0:8765） |
 | W5.2 | 场景视觉层 · 分镜 · 导出 · 可写（立项） | 设计文档落地，四个子阶段可独立验收 | 🚧 立项完成（2026-11-11，`docs/w52-storyboard.md`；实施未开始） |
 | W5.2a | 场景视觉层：cards 增 `scene_description`/`props`/`visual_beats`，剧本每场加`【场景】`；人物形象四件套与`【人物】`行（C11/W10）。**v2 扩展（2026-11-12）**：`bible/scenes.yaml` 场景锚点库 + 卡片结构字段 `scene_ref`/`shot_size`/`camera`/`lighting`/`palette` + 剧本 8 标签 + 模糊词黑名单 + `prompt.py` 提示词导出器（C10 v2） | e01 回填后 cards/script 校验 0 blocker；新增 evals 全绿；剧本每场有可拍场景描述；任一集可导出可粘贴生图/生视频提示词 | ✅ 完成（2026-11-12，C10/C11/W10 硬闸门 + C10 v2；e01–e10 全量回填 0 blocker；evals 93/93 全绿） |
-| W5.2b | 分镜表 `episodes/eNN/shots.yaml` + S6.5 指令 + `--stage shots` 校验 | e01 分镜通过校验；总时长 72–108s；每个 visual_beat 有镜头覆盖 | 未开始 |
-| W5.2c | 导出器 `export.py`：拍摄稿/分镜 CSV/道具清单 | 三种格式导出成功；CSV 表头固定、可被表格软件打开 | 未开始 |
-| W5.2d | 受限可写操作（批注/卡片字段/决策日志） | 备份+校验+回滚；越权写被拒；Web 默认只读 | 未开始 |
+| W5.2b | 分镜表 `episodes/eNN/beats.yaml` + S6.5 指令 + `--stage shots` 校验 | e01/e02 分镜通过校验；总时长 90s (±2%)；单镜头 4–10s 严格守恒；六大视听字段合规 | ✅ 完成（2026-11-13，`beats.yaml` 视听契约 + validate.py `--stage shots` 独立硬闸门，e01/e02 0 BLOCKER 0 WARN） |
+| W5.2c | 导出器 `export.py`：拍摄稿/分镜 CSV/道具清单 | 三种格式导出成功；CSV 表头固定 13 列带 UTF-8 BOM、Excel 打开不乱码；支持 `--kind all` | ✅ 完成（2026-11-13，`scripts/export.py` 支持 shooting md、storyboard csv/json、props md 一键全导出） |
+| W5.2d | 受限可写操作（批注/卡片字段/决策日志）与 Web 视听呈现 | 备份+校验+失败回滚；审计留痕；Web 在线查看分镜表/拍摄台本并支持浏览器一键导出下载 | ✅ 完成（2026-11-13，`webview.py` POST 事务与 `.bak` 回滚，GET `/export` 下载流，Web UI 增加分镜表格与拍摄稿面板） |
 
 **第一版可演示目标**：对话从零走到一集完整剧本，产出 5 类文件 + 决策日志 + 评审报告，全部通过 validate.py。
 
@@ -151,6 +151,9 @@ projects/<slug>/
 | 2026-11-12 | QC 硬闸门 C10/C11/W10 落地（用户拍板：全 BLOCKER、全量回填 e01–e10、人物首次出场写一行）：validate.py 新增 `_check_visual_qc`/`performance_text`（描述块不计时长，status/continuity 同步），规则文档与模板同步，5 张人物卡补形象四件套+aliases，e01–e10 cards/script 全量回填，全部 0 blocker；evals 31/31 → 59/59 全绿；continuity 0/0；e02 刘婶 W10-name 留待补人物卡 |
 | 2026-11-12 | C10 v2 场景视觉与提示词层（用户拍板：全套实施 / 新建 `bible/scenes.yaml` / 剧本 8 标签）：上网调研万相·可灵·Seedance·Sora 官方提示词公式后落 `docs/scene-prompt-design.md`；新增场景锚点库（10 常市场景，空间/光线基调/固定色板/环境音/竖屏构图）、`config/fuzzy-words.json` 模糊词黑名单、`scripts/prompt.py` 提示词导出器（锚点+卡片字段+人物四件套 → 生图/生视频提示词，红线字段结构性排除）；validate.py 升级 C10 v2（锚点引用、景别/机位枚举、光线含光+软硬、palette 含锚点固定色、模糊词、剧本 8 标签）；e01–e10 20 场卡与 20 行【场景】全量回填，cards/script 0 blocker，continuity 0/0，evals 59/59 → 93/93 全绿 |
 | 2026-11-12 | 遗留补齐：新建刘婶（liu-shen）、阿贵（a-gui）人物卡（五件套+形象四件套+voice_samples/never_say+aliases），e02/e04/e05 剧本补【人物】行与在场行（e04 两场、e05 场1 加阿贵），relations 补 zhou-liping→a-gui/liu-shen 两条边消 C8；`performance_text()` 三脚本（validate/status/continuity）扣除在场行，evals 新增「在场行不计时长」用例 → 94/94 全绿；e01 独立复评 33/32 approved、e03 最终验收 34/32 approved（均全新上下文 Critic，0 blocker，warning 入 optional_polish 不改剧本），decisions.jsonl 补两条留痕；e08/e09 force_pass 留痕核对无需补；e01–e10 cards/script/review 全 0 blocker，continuity 0/0 |
+| 2026-11-13 | 上游剧本交付要求 v2 落地与 Skill 校验闭环（用户指令与拍板）：确立「节拍是戏剧单位，镜头是连续动作单位；不靠标点暗示切镜，消灭猜时长」核心原则；落位 `docs/script-delivery-spec-v2.md`（机位/视角/运镜枚举、一镜一主体、TTS/停顿契约、prop_delta 状态流转）；新增 `templates/beats.yaml`；升级 `validate.py`（C12 分号与连词硬拦截、C14 视角/运镜/道具流转与时长求和）；升级 `evals/run_evals.py`（新增 12 个断言，94/94 → 106/106 全绿）；`urban-counterattack` e01 回填标准 `beats.yaml` 且 cards/script/beats 校验 0 blocker 0 warn |
+| 2026-11-13 | 平台工具链 W5.2 全量闭环与 Web 视听升级（用户指示：以《一秤定乾坤》为唯一开发基准、聚焦前两集闭环）：① 落地 `scripts/export.py` 多格式导出器（支持 `--kind all` 导出 shooting md、storyboard csv/json、props md；CSV 带 UTF-8 BOM，固定 13 列）；② 升级 `scripts/webview.py` 支持批注、卡片受限编辑、决策留痕，带自动 `.bak` 备份、硬闸门强制校验与失败自动回滚机制；③ 升级 Web 界面（`web/app.js` & `style.css`）：增加【🎬 视听分镜表】结构化表格面板、【📋 拍摄工作台本】面板及【📥 一键下载交付包】工具栏，新增 `/api/project/<slug>/export` 文件下载流；④ 《一秤定乾坤》e01 与 e02 两集全量对齐视听规范 v2（节拍时长守恒、标准分镜表 `beats.yaml`、镜头 4–10s），四道硬闸门（shots/script/cards/review）达成 0 BLOCKER 0 WARN；⑤ `evals/run_evals.py` 扩充硬闸门、导出与安全自毁断言，全套用例 111/111 全绿；后台服务常驻 0.0.0.0:8765 |
+| 2026-11-13 | W5.2d 受限可写前端交互全面落地与安全事务闭环（用户指令：先操作 3 的内容）：① 在 `scripts/webview.py` 中补充 `scene_ref` 与 `estimated_seconds` 进白名单，加固安全校验；② 升级前端交互（`web/app.js` & `web/style.css`）：卡片面板增加【✏️ 受限编辑本场卡片】折叠表单、评审面板增加【📝 添加评审批注 / 备忘】表单、决策日志页面增加【💡 登记新决策】面板；③ 绑定事务拦截与前端反馈，若未通过确定性硬闸门毫秒级自动回滚并在 UI 详尽告知阻断规则；④ `evals/run_evals.py` 扩充 5 项受限可写与事务回滚断言，全套用例 121/121 全绿通过；Web 守护服务热重启生效 |
 
 ## 9. 风险与对策
 

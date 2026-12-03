@@ -14,7 +14,7 @@
 ## 命令
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/status.py <slug>
 ```
 
@@ -29,12 +29,12 @@
 示例：
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
-  .opencode/skill/story-workbench/scripts/status.py urban-counterattack
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/status.py cha-wu-ci-ren
 
 # 生成/刷新完整看板文件
-/workspace/tools/miniconda3/bin/python \
-  .opencode/skill/story-workbench/scripts/status.py urban-counterattack --write
+/home/jaskon139/tools/miniconda3/bin/python3 \
+  .opencode/skill/story-workbench/scripts/status.py cha-wu-ci-ren --write
 ```
 
 ## 脚本读什么
@@ -54,7 +54,7 @@
 `STATUS.md` 面向“逐集/逐项查账”，`PROJECT.md` 面向“不开 agent 也能快速看懂项目”。它由单独脚本生成：
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/overview.py <slug> --write
 ```
 

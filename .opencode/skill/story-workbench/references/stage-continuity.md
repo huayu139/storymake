@@ -9,11 +9,11 @@
 ## 命令
 
 ```bash
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/continuity.py <slug>
 
 # 生成/刷新 projects/<slug>/CONTINUITY.md
-/workspace/tools/miniconda3/bin/python \
+/home/jaskon139/tools/miniconda3/bin/python3 \
   .opencode/skill/story-workbench/scripts/continuity.py <slug> --write
 ```
 

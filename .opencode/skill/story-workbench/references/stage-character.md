@@ -27,7 +27,8 @@
 | persona | 个性：压力下的行为倾向，写可执行指令 |
 | appearance | 外表：年龄感、体型、脸与手（可拍） |
 | wardrobe | 穿着：标志性穿戴，可随 progressions 变化 |
-| signature | 特征：习惯动作、身体标记、随身物 |
+| signature | 特征：习惯动作、身体标记（随身物登记到 `props_owned`，此处不列物件） |
+| props_owned | 随身道具：引用 `bible/props.yaml` 的 `prop_id` 数组，与 `props.yaml.owner_char` 双向一致（C30-char-prop） |
 
 `persona / appearance / wardrobe / signature` 是**形象四件套**，QC 硬闸门（每项 ≥6 字），
 剧本里角色本集首次出场的 `【人物】` 行必须与它一致。
@@ -56,6 +57,7 @@
 - want 与 fear 必须构成内在冲突（他追的东西恰好通向他怕的东西）
 - 主角与对手的 want 必须**零和对立**（同一资源，你得我失）
 - 不许出现"圣母"：主角必须有可指摘的道德瑕疵（对应 lie/wound）
+- **两难困境与不可逆代价 (McKee Moral Dilemma)**：人物的核心弧光禁止纯粹的“好打坏”，关键转折必须置身于两种正面价值的撕扯（如救亲人 vs 守公约），重大胜利必须支付不可逆的信任或情感代价，形成巨大的故事蓄水池
 - 每张卡必须能回答"他最怕别人知道什么"
 
 ## 用户决策点
