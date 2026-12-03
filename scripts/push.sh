@@ -9,6 +9,9 @@ if [ ! -f "$KEY" ]; then
   exit 1
 fi
 chmod 600 "$KEY" 2>/dev/null || true
+# 主机指纹只写项目内 .keys/known_hosts，避免污染 ~/.ssh（绿色安装约束）。
+KNOWN_HOSTS="$ROOT/.keys/known_hosts"
+touch "$KNOWN_HOSTS"
 cd "$ROOT"
-GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=$KNOWN_HOSTS -o StrictHostKeyChecking=accept-new" \
   git push "$@"
