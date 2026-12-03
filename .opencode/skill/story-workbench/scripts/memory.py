@@ -44,7 +44,7 @@ INCLUDE_PATTERNS = (
     "ideation/**/*.yaml",
 )
 EXCLUDE_PARTS = {".index", ".snapshots", "exports", "__pycache__"}
-EXCLUDE_NAMES = {"PROJECT.md", "STATUS.md", "CONTINUITY.md"}
+EXCLUDE_NAMES = {"PROJECT.md", "STATUS.md", "CONTINUITY.md", "ANALYTICS.md", "MARKET.md", "ANALYSIS.md"}
 
 
 # ---------------------------------------------------------------- 基础读写

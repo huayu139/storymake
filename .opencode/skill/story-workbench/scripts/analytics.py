@@ -22,6 +22,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[4]
 PROJECTS = ROOT / "projects"
 
@@ -111,10 +113,109 @@ def mean(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 2) if values else None
 
 
+def load_yaml(path: Path):
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, UnicodeDecodeError, yaml.YAMLError):
+        return None
+
+
+def pacing_row(proj: Path, episode: int) -> dict | None:
+    """读取单集 beats.yaml，抽出节奏指标；缺分镜返回 None。"""
+    data = load_yaml(proj / f"episodes/e{episode:02d}/beats.yaml")
+    if not isinstance(data, dict):
+        return None
+    scenes = [s for s in (data.get("scenes") or []) if isinstance(s, dict)]
+    beats = [b for s in scenes for b in (s.get("beats") or []) if isinstance(b, dict)]
+    shots = [sh for b in beats for sh in (b.get("shots") or []) if isinstance(sh, dict)]
+    if not beats and not shots:
+        return None
+
+    seconds = 0.0
+    dialogue = 0
+    for shot in shots:
+        try:
+            seconds += float(shot.get("duration_sec") or 0)
+        except (TypeError, ValueError):
+            pass
+        cues = shot.get("dialogue")
+        if isinstance(cues, list):
+            dialogue += len([cue for cue in cues if isinstance(cue, dict)])
+
+    reveals = 0
+    hooks = 0
+    turns = 0
+    knowledge = 0
+    for beat in beats:
+        purpose = str(beat.get("purpose") or "")
+        move = str(beat.get("conflict_move") or "")
+        kind = str(beat.get("beat_type") or "")
+        if purpose == "reveal" or move == "reveal":
+            reveals += 1
+        if kind == "hook":
+            hooks += 1
+        if kind == "turn" or move in {"turn", "counter"}:
+            turns += 1
+        delta = beat.get("knowledge_delta")
+        if isinstance(delta, dict):
+            audience = delta.get("audience")
+            characters = delta.get("characters")
+            has_audience = isinstance(audience, list) and any(str(a).strip() for a in audience)
+            has_chars = isinstance(characters, dict) and any(
+                isinstance(v, list) and any(str(x).strip() for x in v)
+                for v in characters.values())
+            if has_audience or has_chars:
+                knowledge += 1
+
+    return {
+        "episode": episode,
+        "scenes": len(scenes),
+        "beats": len(beats),
+        "shots": len(shots),
+        "seconds": round(seconds, 1),
+        "avg_shot": round(seconds / len(shots), 2) if shots else 0,
+        "dialogue": dialogue,
+        "reveals": reveals,
+        "hooks": hooks,
+        "turns": turns,
+        "knowledge": knowledge,
+    }
+
+
+def pacing_windows(rows: list[dict], size: int = 10) -> list[dict]:
+    grouped: dict[int, list[dict]] = {}
+    for row in rows:
+        grouped.setdefault((row["episode"] - 1) // size, []).append(row)
+    windows = []
+    for key in sorted(grouped):
+        items = sorted(grouped[key], key=lambda row: row["episode"])
+        first, last = items[0]["episode"], items[-1]["episode"]
+        shots = sum(item["shots"] for item in items)
+        seconds = sum(item["seconds"] for item in items)
+        windows.append({
+            "range": f"e{first:02d}–e{last:02d}",
+            "episodes": len(items),
+            "avg_beats": round(sum(item["beats"] for item in items) / len(items), 1),
+            "avg_shots": round(shots / len(items), 1),
+            "avg_shot": round(seconds / shots, 2) if shots else 0,
+            "dialogue": sum(item["dialogue"] for item in items),
+            "reveals": sum(item["reveals"] for item in items),
+            "hooks": sum(item["hooks"] for item in items),
+            "turns": sum(item["turns"] for item in items),
+            "knowledge": sum(item["knowledge"] for item in items),
+        })
+    return windows
+
+
 def build_report(proj: Path, window: int = DEFAULT_WINDOW) -> dict:
     data = status.build_dataset(proj)
     target = as_int(data.get("target"), 90)
     rows = [episode_row(info, target) for info in data.get("episodes") or []]
+
+    pacing_rows = [row for row in (
+        pacing_row(proj, as_int(info.get("ep"))) for info in data.get("episodes") or []
+    ) if row]
+    windows = pacing_windows(pacing_rows)
 
     reviewed = [row for row in rows if row["total"] is not None]
     dims: dict[str, list[int]] = {}
@@ -179,6 +280,20 @@ def build_report(proj: Path, window: int = DEFAULT_WINDOW) -> dict:
             "level": "info",
             "message": "评审超过 1 轮：" + "、".join(f"e{ep:02d}" for ep in round_up),
         })
+    no_reveal = [item["range"] for item in windows if item["reveals"] == 0]
+    if no_reveal:
+        alerts.append({
+            "code": "ANALYTICS-PACING",
+            "level": "info",
+            "message": "这些区间没有揭示节拍，信息释放可能停滞：" + "、".join(no_reveal),
+        })
+    long_shot = [item["range"] for item in windows if item["avg_shot"] > 6]
+    if long_shot:
+        alerts.append({
+            "code": "ANALYTICS-PACING",
+            "level": "info",
+            "message": "这些区间平均镜头超过 6 秒，节奏可能偏慢：" + "、".join(long_shot),
+        })
 
     return {
         "slug": proj.name,
@@ -195,6 +310,7 @@ def build_report(proj: Path, window: int = DEFAULT_WINDOW) -> dict:
             "window": window,
         },
         "dimensions": dimension_means,
+        "pacing": {"episodes": pacing_rows, "windows": windows},
         "decisions": {
             "count": len(decisions),
             "by_stage": dict(by_stage),
@@ -258,6 +374,22 @@ def render(report: dict) -> str:
     if unwritten:
         lines.append("")
         lines.append(f"未写：{unwritten} 集（不在上表展开）。")
+    lines.append("")
+
+    windows = report["pacing"]["windows"]
+    lines.append("## 节奏曲线（每 10 集）")
+    lines.append("")
+    if not windows:
+        lines.append("- 暂无分镜数据（缺 beats.yaml）。")
+    else:
+        lines.append("| 区间 | 集数 | 平均节拍 | 平均镜头 | 平均镜头秒 | 台词行 | 揭示 | 钩子 | 反转 | 信息增量 |")
+        lines.append("|---|---|---|---|---|---|---|---|---|---|")
+        for item in windows:
+            lines.append(
+                f"| {item['range']} | {item['episodes']} | {item['avg_beats']} | "
+                f"{item['avg_shots']} | {item['avg_shot']} | {item['dialogue']} | "
+                f"{item['reveals']} | {item['hooks']} | {item['turns']} | {item['knowledge']} |"
+            )
     lines.append("")
 
     if report["dimensions"]:

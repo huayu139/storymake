@@ -27,6 +27,7 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
   → 直接运行 scripts/status.py <slug>，按 references/stage-status.md 的格式用中文回答
 若用户给出新立意 → 按【阶段 S1】开始
 若用户只有赛道/方向、还没有立意 → 先走【阶段 S0 选题】，选中的结论再进 S1
+若用户给的是已有小说/章节稿 → 先按 references/stage-analysis.md 跑拆稿报告，人工确认后再进 S0/S1
 否则读取 projects/<slug>/：
   - bible/premise.md 存在？structure/hooks.yaml 存在？episodes/e01/script.md 存在？
   - 按 data-model.md 的状态表判断当前所处阶段，从断点继续
@@ -62,29 +63,38 @@ description: 长连载故事创作工作台。当用户要创作/开发短剧、
 脚本只读 `project.yaml / bible / structure / episodes / decisions.jsonl`，不修改事实源；`STATUS.md` 只是快照。
 输出解读、判定规则与回答方式见 `references/stage-status.md`。
 
-## 记忆检索 / 快照 / 质量趋势（派生层，可随时删除）
+## 记忆检索 / 市场档案 / 拆稿分析 / 快照 / 质量趋势（派生层，可随时删除）
 
-三个脚本只读事实源，或只写派生文件；不参与阶段闸门，也不改变交付契约。
+这些脚本只读事实源，或只写派生文件；不参与阶段闸门，也不改变交付契约。
 
 ```bash
 # 记忆检索：SQLite FTS5 中文子串 + <3 字 LIKE 回退；索引在 <slug>/.index/（可删）
 python3 .opencode/skill/story-workbench/scripts/memory.py <slug> --rebuild
 python3 .opencode/skill/story-workbench/scripts/memory.py <slug> -q "某关键词" [--kind character] [--episode 1]
 
+# 市场档案：汇总 ideation/research-*.yaml 的平台/对标/证据；--write 生成 MARKET.md
+python3 .opencode/skill/story-workbench/scripts/market.py <slug> [--write] [--json]
+
+# 拆稿分析：读小说/剧本稿，出章节、人物、场景、道具、钩子、文风与禁用词报告
+python3 .opencode/skill/story-workbench/scripts/analyze.py <slug> --file <稿件> [--write] [--json]
+
 # 快照回滚：<slug>/.snapshots/ 下 tar.gz + manifest；回滚前自动留 pre-restore
 python3 .opencode/skill/story-workbench/scripts/snapshot.py <slug> --label 改稿前
 python3 .opencode/skill/story-workbench/scripts/snapshot.py <slug> --list
 python3 .opencode/skill/story-workbench/scripts/snapshot.py <slug> --restore <id> --yes
 
-# 质量趋势：逐集总分/8 维均分/blocker/时长偏差/决策统计 + 退化告警（advisory）
+# 质量趋势：逐集总分/8 维均分/blocker/时长偏差/决策统计 + 每 10 集节奏曲线 + 退化告警
 python3 .opencode/skill/story-workbench/scripts/analytics.py <slug> [--window 3] [--write]
 ```
 
 - 检索结果只给 `ref` 与片段，引用原文时仍要读事实源文件；索引过期就 `--rebuild`。
+- 市场档案的数据必须由人工填写 `market` 块（`as_of/platform/genre/benchmarks`），脚本不抓取外部数据。
+- 拆稿结果是“候选”：所有人物/场景/道具/关系都需人工确认，脚本不会写 `bible/` 或 `structure/`。
 - 快照只覆盖 `project.yaml / decisions.jsonl / bible / structure / episodes / ideation`，
   回滚是覆盖式操作，必须用户明确同意后才加 `--yes`。
-- `--write` 只生成 `ANALYTICS.md`；`.index/`、`.snapshots/`、`ANALYTICS.md` 都是派生缓存，
-  删除后自动重建，不进入 Git（`projects/*` 已忽略）。
+- `--write` 只生成 `MARKET.md` / `ANALYSIS.md` / `ANALYTICS.md`；`.index/`、`.snapshots/` 与这些 md
+  都是派生缓存，删除后自动重建，不进入 Git（`projects/*` 已忽略）。
+- 拆稿后的导入闸门见 `references/stage-analysis.md`；市场档案字段见 `references/stage-ideation.md`。
 
 ## 项目总览（不开 agent 也能看）
 

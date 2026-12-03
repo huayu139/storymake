@@ -37,7 +37,7 @@ SCHEMA_VERSION = 1
 # 纳入快照的事实源：只收创作事实，不收回滚产物、缓存与导出。
 TOP_FILES = ("project.yaml", "decisions.jsonl")
 TOP_DIRS = ("bible", "structure", "episodes", "ideation")
-EXCLUDE_NAMES = {"PROJECT.md", "STATUS.md", "CONTINUITY.md", "ANALYTICS.md"}
+EXCLUDE_NAMES = {"PROJECT.md", "STATUS.md", "CONTINUITY.md", "ANALYTICS.md", "MARKET.md", "ANALYSIS.md"}
 EXCLUDE_PARTS = {".index", ".snapshots", "exports", "__pycache__"}
 
 ID_RE = re.compile(r"^[^/\\]+$")

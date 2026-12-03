@@ -6,6 +6,8 @@
 #   - 有 idea-*.yaml 但无 research-*.yaml → IDE-RESEARCH（WARN，不阻断）
 #   - 本文件缺 direction / findings（≥2 条）/ verdict → IDE-RESEARCH-FIELDS（BLOCKER）
 #   - 每个 finding 必须同时有 claim 与 source
+#   - 无 market → IDE-MARKET（WARN）；有 market 但缺 as_of/platform/genre 或
+#     benchmarks（≥2 条，每条含 title+source） → IDE-MARKET-FIELDS（BLOCKER）
 version: 1
 direction: ""                     # 调研方向（赛道/人群/平台三选一聚焦）
 idea_ids: []                      # 关联的候选 id，可留空
@@ -19,6 +21,17 @@ findings:                         # 至少 2 条；claim=结论，source=来源
     confidence: medium            # high / medium / low
 audience_signal: ""               # 目标人群的真实需求信号（评论/搜索/榜单）
 competition: ""                   # 同类内容供给与差异点
+market:                           # 市场档案：手工整理，不自动抓取
+  as_of: ""                       # 数据截止 YYYY-MM
+  platform: ""                    # 平台/渠道
+  genre: ""                       # 赛道
+  benchmarks:                     # 至少 2 条对标
+    - title: ""                   # 对标作品/账号
+      platform: ""
+      signal: ""                  # 榜单/热度/评论信号
+      source: ""                  # 来源
+      url: ""                     # 可选
+  notes: ""
 risks:                            # 合规/成本/版权风险
   - ""
 verdict: ""                       # go / hold / no-go + 一句理由

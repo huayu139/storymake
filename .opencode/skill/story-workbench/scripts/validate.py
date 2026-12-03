@@ -2952,6 +2952,35 @@ def check_research(path: Path) -> None:
         if value is None or (isinstance(value, (list, str)) and not value):
             warn("IDE-RESEARCH-THIN", f"{path.name} 建议补 {field}", loc)
 
+    market = raw.get("market")
+    if market is None:
+        warn("IDE-MARKET", f"{path.name} 建议补 market 档案（as_of/platform/genre/benchmarks）", loc)
+        return
+    if not isinstance(market, dict):
+        blocker("IDE-MARKET-FIELDS", f"{path.name} market 必须是对象", loc)
+        return
+    for field in ("as_of", "platform", "genre"):
+        if not str(market.get(field) or "").strip():
+            blocker("IDE-MARKET-FIELDS", f"{path.name} market 缺 {field}", loc)
+    as_of = str(market.get("as_of") or "").strip()
+    if as_of and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", as_of):
+        blocker("IDE-MARKET-FIELDS", f"{path.name} market.as_of 必须是 YYYY-MM", loc)
+    benchmarks = market.get("benchmarks")
+    if not isinstance(benchmarks, list) or len(benchmarks) < 2:
+        blocker("IDE-MARKET-FIELDS", f"{path.name} market.benchmarks 至少 2 条", loc)
+        benchmarks = []
+    for index, item in enumerate(benchmarks, 1):
+        if not isinstance(item, dict):
+            blocker("IDE-MARKET-FIELDS", f"{path.name} benchmarks 第 {index} 条必须是对象", loc)
+            continue
+        for field in ("title", "source"):
+            if not str(item.get(field) or "").strip():
+                blocker(
+                    "IDE-MARKET-FIELDS",
+                    f"{path.name} benchmarks 第 {index} 条缺 {field}",
+                    loc,
+                )
+
 
 def check_ideation(proj: Path) -> None:
     """S0 选题池校验：可丢弃层，只在 --stage ideation 时生效。
@@ -2977,7 +3006,21 @@ def check_ideation(proj: Path) -> None:
         warn("IDE-RESEARCH", "有选题候选但没有调研报告（ideation/research-*.yaml 可选，建议补）",
              str(ideation_dir))
 
+    research_sources: set[str] = set()
+    for path in research_files:
+        raw = load_yaml(path) or {}
+        for item in raw.get("findings") or []:
+            if isinstance(item, dict) and str(item.get("source") or "").strip():
+                research_sources.add(str(item["source"]).strip())
+        market = raw.get("market")
+        if isinstance(market, dict):
+            for item in market.get("benchmarks") or []:
+                if isinstance(item, dict) and str(item.get("source") or "").strip():
+                    research_sources.add(str(item["source"]).strip())
+
     selected = 0
+    selected_sources: set[str] = set()
+    selected_text_only = True
     for path in files:
         raw = load_yaml(path) or {}
         ideas = raw.get("ideas") if isinstance(raw.get("ideas"), list) else [raw]
@@ -2996,6 +3039,9 @@ def check_ideation(proj: Path) -> None:
             for index, item in enumerate(evidence, 1):
                 if _evidence_entry_ok(item):
                     valid += 1
+                    if idea.get("selected") is True and isinstance(item, dict):
+                        selected_sources.add(str(item.get("source")).strip())
+                        selected_text_only = False
                 elif isinstance(item, dict):
                     blocker(
                         "IDE-EVIDENCE-FIELDS",
@@ -3024,6 +3070,21 @@ def check_ideation(proj: Path) -> None:
 
     if selected != 1:
         blocker("IDE-SELECT", f"selected=true 的候选有 {selected} 个，必须恰好 1 个", str(ideation_dir))
+
+    # 选中卡的证据要能指回调研结论：不做硬阻断，只提示“灵感没有出处”。
+    if selected == 1 and research_sources:
+        if selected_text_only:
+            warn(
+                "IDE-EVIDENCE-TRACE",
+                "选中候选的证据全是纯文本，无法追溯来源；建议用 {claim, source} 对象并引用调研 findings",
+                str(ideation_dir),
+            )
+        elif selected_sources and not (selected_sources & research_sources):
+            warn(
+                "IDE-EVIDENCE-TRACE",
+                "选中候选的证据来源与调研 findings/benchmarks 无交集，建议补可追溯引用",
+                str(ideation_dir),
+            )
 
 
 # ---------------------------------------------------------------- 编程式接口与 main

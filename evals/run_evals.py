@@ -27,6 +27,8 @@ WEBVIEW = SKILL / "scripts/webview.py"
 MEMORY = SKILL / "scripts/memory.py"
 SNAPSHOT = SKILL / "scripts/snapshot.py"
 ANALYTICS = SKILL / "scripts/analytics.py"
+MARKET = SKILL / "scripts/market.py"
+ANALYZE = SKILL / "scripts/analyze.py"
 PY = sys.executable
 SLUG = "__eval_trap__"
 PROJ = ROOT / "projects" / SLUG
@@ -51,7 +53,11 @@ def run_status(*extra: str) -> tuple[int, str]:
 
 
 def run_script(script: Path, *extra: str) -> tuple[int, str]:
-    r = subprocess.run([PY, str(script), SLUG, *extra],
+    return run_tool(script, *extra, slug=SLUG)
+
+
+def run_tool(script: Path, *extra: str, slug: str = SLUG) -> tuple[int, str]:
+    r = subprocess.run([PY, str(script), slug, *extra],
                        capture_output=True, text=True, cwd=str(ROOT))
     return r.returncode, r.stdout + r.stderr
 
@@ -1478,6 +1484,17 @@ def main() -> int:
             ],
             "audience_signal": "评论区的共性诉求",
             "competition": "同构供给与差异点",
+            "market": {
+                "as_of": "2026-11",
+                "platform": "竖屏短剧平台",
+                "genre": "悬疑",
+                "benchmarks": [
+                    {"title": "对标一", "platform": "平台 A", "signal": "榜单前 10",
+                     "source": "公开榜单", "url": "https://example.com/a"},
+                    {"title": "对标二", "platform": "平台 B", "signal": "评论高频",
+                     "source": "用户访谈"},
+                ],
+            },
             "verdict": "go：值得做一个样片",
         }
 
@@ -1485,6 +1502,54 @@ def main() -> int:
     code, out = run_validate("--stage", "ideation")
     results.append(("research 完整 exit=0", code == 0, out[-300:]))
     expect("IDE-RESEARCH-FIELDS", out, False, "ideation-research-valid")
+    expect("IDE-MARKET-FIELDS", out, False, "ideation-market-valid")
+
+    no_market = research()
+    no_market.pop("market")
+    write(ide / "research-direction.yaml", no_market)
+    code, out = run_validate("--stage", "ideation")
+    expect("IDE-MARKET", out, True, "ideation-market-missing")
+    results.append(("IDE-MARKET exit=0", code == 0, out[-300:]))
+
+    bad_market = research()
+    bad_market["market"]["benchmarks"][0].pop("source")
+    write(ide / "research-direction.yaml", bad_market)
+    code, out = run_validate("--stage", "ideation")
+    expect("IDE-MARKET-FIELDS", out, True, "ideation-market-fields")
+    results.append(("IDE-MARKET-FIELDS exit=1", code == 1, ""))
+
+    write(ide / "research-direction.yaml", research())
+    code, out = run_tool(MARKET)
+    results.append(("market exit=0", code == 0, out[-300:]))
+    results.append(("market 有方向与对标", "赛道方向" in out and "对标一" in out, out[-300:]))
+
+    # 选中卡证据能否指回调研：有交集不提示，无交集/纯文本给 IDE-EVIDENCE-TRACE（advisory）
+    rewrite_ideas()
+    traced = idea(1, selected=True)
+    traced["ideas"][0]["evidence"] = [
+        {"claim": "证据一", "source": "公开榜单"},
+        {"claim": "证据二", "source": "用户访谈"},
+    ]
+    write(ide / "idea-01.yaml", traced)
+    code, out = run_validate("--stage", "ideation")
+    expect("IDE-EVIDENCE-TRACE", out, False, "ideation-trace-ok")
+    results.append(("evidence 可追溯 exit=0", code == 0, out[-300:]))
+
+    rewrite_ideas()
+    off = idea(1, selected=True)
+    off["ideas"][0]["evidence"] = [
+        {"claim": "证据一", "source": "个人直觉"},
+        {"claim": "证据二", "source": "同行转述"},
+    ]
+    write(ide / "idea-01.yaml", off)
+    code, out = run_validate("--stage", "ideation")
+    expect("IDE-EVIDENCE-TRACE", out, True, "ideation-trace-miss")
+    results.append(("IDE-EVIDENCE-TRACE 无交集 exit=0", code == 0, out[-300:]))
+
+    rewrite_ideas()
+    code, out = run_validate("--stage", "ideation")
+    expect("IDE-EVIDENCE-TRACE", out, True, "ideation-trace-text")
+    results.append(("IDE-EVIDENCE-TRACE 纯文本 exit=0", code == 0, out[-300:]))
 
     bad_research = research()
     bad_research["findings"][1].pop("source")
@@ -1611,6 +1676,17 @@ def main() -> int:
     code, out = run_script(ANALYTICS, "--window", "2")
     results.append(("analytics exit=0", code == 0, out[-300:]))
     results.append(("analytics 有趋势标题", "质量趋势" in out and "## 告警" in out, out[-300:]))
+    results.append(("analytics 有节奏曲线", "节奏曲线" in out, out[-300:]))
+
+    code, out = run_tool(ANALYZE, "--file", "episodes/e01/script.md", slug="cha-wu-ci-ren")
+    results.append(("analyze exit=0", code == 0, out[-300:]))
+    results.append((
+        "analyze 有章节/人物/文风",
+        all(section in out for section in ("## 章节", "## 人物候选", "## 文风", "## 改编清单")),
+        out[-300:],
+    ))
+    code, out = run_tool(ANALYZE, "--file", "no-such-file.md", slug="cha-wu-ci-ren")
+    results.append(("analyze 缺文件 exit=1", code == 1, out[-300:]))
 
     # ---------- 清理 ----------
     shutil.rmtree(PROJ, ignore_errors=True)

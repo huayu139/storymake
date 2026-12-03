@@ -45,6 +45,22 @@ projects/<slug>/ideation/
 - `evidence` 每条可以是字符串，也可以是 `{claim, source, url}`；对象缺任一必填项触发
   `IDE-EVIDENCE-FIELDS`（BLOCKER）。
 
+### 市场档案（可选，写了就强校验）
+
+- 位置：`research-*.yaml` 的 `market` 块；字段见 `templates/topic-research.yaml`。
+- 必填 `as_of`（YYYY-MM）、`platform`、`genre`、`benchmarks`（≥2 条，每条含 `title`+`source`）。
+- 未写 `market` → `IDE-MARKET`（WARN，不阻断旧流程）；写了但字段不全 →
+  `IDE-MARKET-FIELDS`（BLOCKER）。
+- 汇总报告：`python3 .opencode/skill/story-workbench/scripts/market.py <slug> --write`
+  生成 `MARKET.md`，列出方向、时效、对标与证据缺口；数据仍由人工维护，不自动抓取。
+
+### 选中卡的可追溯性（advisory）
+
+- 选中候选的证据若全是纯文本，或证据 `source` 与调研 `findings`/`benchmarks` 的来源
+  **完全无交集** → `IDE-EVIDENCE-TRACE`（WARN，不阻断）。
+- 目的：提醒“灵感要有出处”，不是强制所有证据都来自调研；判断权仍在人。
+- 建议写成 `{claim, source}` 对象，`source` 与调研报告里的来源保持同名，便于交叉核对。
+
 ## 4. 闸门
 
 ```bash

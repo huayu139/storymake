@@ -23,6 +23,8 @@ STATUS.md
 PROJECT.md
 CONTINUITY.md
 ANALYTICS.md
+MARKET.md
+ANALYSIS.md
 exports/
 
 # 故事项目整体不入库（含 .index/ 检索索引、.snapshots/ 快照、ideation/ 选题池）

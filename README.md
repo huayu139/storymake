@@ -67,6 +67,12 @@ python3 .opencode/skill/story-workbench/scripts/memory.py my-story -q "关键词
 # 快照 / 回滚（派生备份，可删）
 python3 .opencode/skill/story-workbench/scripts/snapshot.py my-story --list
 
+# 市场档案（汇总 ideation/research-*.yaml）
+python3 .opencode/skill/story-workbench/scripts/market.py my-story
+
+# 长文拆稿 / 文风分析（只读报告）
+python3 .opencode/skill/story-workbench/scripts/analyze.py my-story --file manuscript.md
+
 # 质量趋势（只读；--write 生成 ANALYTICS.md）
 python3 .opencode/skill/story-workbench/scripts/analytics.py my-story
 
@@ -108,6 +114,8 @@ projects/<slug>/
 ├── ideation/             # S0 选题池 + 可选调研（可丢弃）
 ├── .index/               # 记忆检索索引（派生缓存，可删）
 ├── .snapshots/           # 快照备份（派生缓存，可删）
+├── MARKET.md             # 市场档案快照（可删）
+├── ANALYSIS.md           # 拆稿分析快照（可删）
 ├── ANALYTICS.md          # 质量趋势快照（可删）
 ├── PROJECT.md            # 快照
 ├── STATUS.md             # 快照

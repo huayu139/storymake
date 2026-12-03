@@ -33,6 +33,8 @@ projects/<slug>/
 │   └── research-*.yaml   # 可选调研报告；写了就必须有 claim+source
 ├── .index/               # 记忆检索索引（memory.py 生成，派生缓存，可删）
 ├── .snapshots/           # 项目快照（snapshot.py 生成，派生备份，可删）
+├── MARKET.md             # 市场档案快照（market.py --write 生成，非事实源）
+├── ANALYSIS.md           # 拆稿分析快照（analyze.py --write 生成，非事实源）
 ├── ANALYTICS.md          # 质量趋势快照（analytics.py --write 生成，非事实源）
 ├── STATUS.md             # 状态看板快照（status.py --write 生成，非事实源）
 ├── PROJECT.md            # 项目总览快照（overview.py --write / status.py --write 生成，非事实源）
